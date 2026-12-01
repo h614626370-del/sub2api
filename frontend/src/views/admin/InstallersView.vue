@@ -6,7 +6,7 @@
           <h1 class="text-2xl font-semibold">{{ t('installers.manage') }}</h1>
           <NewFeatureBadge :notice-id="NEW_FEATURE_NOTICES.cliInstallers" :user-id="auth.user?.id" />
         </div>
-        <RouterLink v-if="ready" to="/install" class="btn btn-secondary">{{ t('installers.preview') }}</RouterLink>
+        <RouterLink v-if="ready" to="/install?preview=true" class="btn btn-secondary">{{ t('installers.preview') }}</RouterLink>
       </header>
       <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
       <button v-if="!form && error" class="btn btn-secondary" @click="load">{{ t('installers.retry') }}</button>

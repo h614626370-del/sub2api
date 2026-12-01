@@ -59,16 +59,18 @@ func (h *APIKeyHandler) RegisterInstallers(group *gin.RouterGroup, settings *ser
 			return
 		}
 		role, _ := middleware.GetUserRoleFromContext(c)
-		if !cfg.Enabled && role != service.RoleAdmin {
+		adminPreview := role == service.RoleAdmin && c.Query("preview") == "true"
+		if !cfg.Enabled && !adminPreview {
 			response.Forbidden(c, "Installer access is disabled")
 			c.Abort()
 			return
 		}
 		tools := cfg.PublicTools
-		if role == service.RoleAdmin {
+		if adminPreview {
 			tools = []string{"codex", "claude"}
 		}
 		c.Set("installerTools", tools)
+		c.Set("installerAdminPreview", adminPreview)
 		c.Set("installerConfig", cfg)
 	})
 	group.GET("/options", h.installerOptions)
@@ -122,7 +124,8 @@ type installerSelection struct {
 
 type installerGrant struct {
 	installerSelection
-	UserID int64 `json:"user_id"`
+	UserID       int64 `json:"user_id"`
+	AdminPreview bool  `json:"admin_preview,omitempty"`
 }
 
 const installerGrantTTL = 10 * time.Minute
@@ -177,7 +180,11 @@ func (h *APIKeyHandler) generateInstaller(cache *redis.Client, forCommand bool) 
 		var random [32]byte
 		rand.Read(random[:])
 		token := hex.EncodeToString(random[:])
-		data, err := json.Marshal(installerGrant{req, subject.UserID})
+		data, err := json.Marshal(installerGrant{
+			installerSelection: req,
+			UserID:             subject.UserID,
+			AdminPreview:       c.GetBool("installerAdminPreview"),
+		})
 		if err != nil || cache.Set(c.Request.Context(), installerGrantKey(token), data, installerGrantTTL).Err() != nil {
 			response.Error(c, 503, "Could not issue installer command")
 			return
@@ -238,7 +245,8 @@ func (h *APIKeyHandler) RedeemInstaller(settings *service.SettingService, cache 
 			response.ErrorFrom(c, err)
 			return
 		}
-		if key.User.Role != service.RoleAdmin && (!slices.Contains(cfg.PublicTools, grant.Tool) || settings.IsBackendModeEnabled(ctx)) {
+		adminPreview := grant.AdminPreview && key.User.Role == service.RoleAdmin
+		if !adminPreview && (!slices.Contains(cfg.PublicTools, grant.Tool) || settings.IsBackendModeEnabled(ctx)) {
 			response.Forbidden(c, "Installer access is disabled")
 			return
 		}

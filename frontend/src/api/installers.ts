@@ -19,18 +19,18 @@ export async function readInstallerConfig() {
 export async function saveInstallerConfig(config: InstallerConfig) {
   return (await apiClient.put<InstallerConfig>('/admin/installers', config)).data
 }
-export async function listInstallerOptions() {
+export async function listInstallerOptions(preview = false) {
   const keys: InstallerKey[] = []
   for (let page = 1; ; page++) {
-    const { data } = await apiClient.get<{ keys: InstallerKey[]; tools: InstallerTool[]; has_more: boolean }>('/install/options', { params: { page, page_size: 100 } })
+    const { data } = await apiClient.get<{ keys: InstallerKey[]; tools: InstallerTool[]; has_more: boolean }>('/install/options', { params: { page, page_size: 100, ...(preview ? { preview: true } : {}) } })
     keys.push(...data.keys)
     if (!data.has_more) return { keys, tools: data.tools }
   }
 }
-export async function generateInstaller(tool: InstallerTool, platform: InstallerPlatform, keyId: number) {
-  return (await apiClient.post<{ script: string }>('/install/generate', { tool, platform, key_id: keyId })).data.script
+export async function generateInstaller(tool: InstallerTool, platform: InstallerPlatform, keyId: number, preview = false) {
+  return (await apiClient.post<{ script: string }>('/install/generate', { tool, platform, key_id: keyId }, { params: preview ? { preview: true } : undefined })).data.script
 }
 
-export async function issueInstallerCommand(tool: InstallerTool, platform: InstallerPlatform, keyId: number) {
-  return (await apiClient.post<{ ticket: string; expires_in: number }>('/install/command', { tool, platform, key_id: keyId })).data
+export async function issueInstallerCommand(tool: InstallerTool, platform: InstallerPlatform, keyId: number, preview = false) {
+  return (await apiClient.post<{ ticket: string; expires_in: number }>('/install/command', { tool, platform, key_id: keyId }, { params: preview ? { preview: true } : undefined })).data
 }

@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <main class="mx-auto max-w-3xl space-y-5">
-      <h1 class="text-2xl font-semibold">{{ t('installers.title') }}</h1>
+      <h1 class="text-2xl font-semibold">{{ t(preview ? 'installers.preview' : 'installers.title') }}</h1>
       <p v-if="closed" role="status" class="card p-5">{{ t('installers.closed') }}</p>
       <p v-else-if="loading" role="status">{{ t('installers.loading') }}</p>
       <template v-else>
@@ -46,6 +46,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { installerCommand } from '@/utils/installerCommand'
 import { saveAs } from 'file-saver'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -54,6 +55,8 @@ import { useClipboard } from '@/composables/useClipboard'
 import { issueInstallerCommand, generateInstaller, installerPlatforms, installerTools, listInstallerOptions, type InstallerKey, type InstallerPlatform, type InstallerTool } from '@/api/installers'
 const { t } = useI18n()
 const app = useAppStore()
+const route = useRoute()
+const preview = computed(() => route.query.preview === 'true')
 const { copyToClipboard } = useClipboard()
 const availableTools = ref<InstallerTool[]>([])
 const keys = ref<InstallerKey[]>([])
@@ -70,6 +73,7 @@ const generating = ref(false)
 const commandError = ref('')
 const terminal = computed(() => platform.value === 'windows' ? 'PowerShell' : t('installers.unixTerminal', { os: installerPlatforms[platform.value] }))
 let version = 0
+let loadVersion = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 const loaded = ref(false)
 const loading = ref(true)
@@ -82,7 +86,7 @@ async function prepareCommand() {
   generating.value = !!keyId.value
   if (!keyId.value) return
   try {
-    const grant = await issueInstallerCommand(tool.value, platform.value, keyId.value)
+    const grant = await issueInstallerCommand(tool.value, platform.value, keyId.value, preview.value)
     if (current !== version) return
     command.value = installerCommand(platform.value, grant.ticket)
     timer = setTimeout(() => { command.value = '' }, grant.expires_in * 1000)
@@ -93,23 +97,33 @@ async function prepareCommand() {
   }
 }
 watch([tool, platform, keyId], () => { localCommand.value = ''; void prepareCommand() })
-onBeforeUnmount(() => { ++version; clearTimeout(timer) })
+onBeforeUnmount(() => { ++version; ++loadVersion; clearTimeout(timer) })
 function showError(cause: unknown) {
   const e = cause as { status?: number; message?: string }
   closed.value = e.status === 403
   error.value = e.message || t('installers.failed')
 }
 async function load() {
+  const current = ++loadVersion
   loading.value = true
   error.value = ''
+  closed.value = false
+  loaded.value = false
+  keys.value = []
+  keyId.value = undefined
+  command.value = ''
+  localCommand.value = ''
+  ++version
+  clearTimeout(timer)
   try {
-    const options = await listInstallerOptions()
+    const options = await listInstallerOptions(preview.value)
+    if (current !== loadVersion) return
     availableTools.value = options.tools
     keys.value = options.keys
     tool.value = keys.value[0]?.tools[0] ?? options.tools[0] ?? 'codex'
     loaded.value = true
-  } catch (e) { showError(e) }
-  finally { loading.value = false }
+  } catch (e) { if (current === loadVersion) showError(e) }
+  finally { if (current === loadVersion) loading.value = false }
 }
 async function download() {
   if (!keyId.value || downloading.value) return
@@ -117,7 +131,7 @@ async function download() {
   error.value = ''
   localCommand.value = ''
   try {
-    const script = await generateInstaller(tool.value, platform.value, keyId.value)
+    const script = await generateInstaller(tool.value, platform.value, keyId.value, preview.value)
     const windows = platform.value === 'windows'
     const filename = `install-${tool.value}-${Date.now()}.${windows ? 'ps1' : 'sh'}`
     saveAs(new Blob([script], { type: 'application/octet-stream' }), filename)
@@ -127,4 +141,5 @@ async function download() {
   finally { downloading.value = false }
 }
 onMounted(load)
+watch(preview, load)
 </script>

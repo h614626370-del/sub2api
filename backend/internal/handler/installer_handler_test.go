@@ -59,12 +59,17 @@ func TestInstallerAccessAndGeneration(t *testing.T) {
 	keys.RegisterInstallers(router.Group("/install"), svc, cache)
 	router.POST("/redeem", keys.RedeemInstaller(svc, cache))
 	selected := "codex"
+	preview := false
 	call := func(method, path string) *httptest.ResponseRecorder {
 		body := ""
 		if method == "POST" {
 			body = `{"key_id":4,"tool":"` + selected + `","platform":"macos"}`
 		}
-		req := httptest.NewRequest(method, "/install/"+path, strings.NewReader(body))
+		requestPath := "/install/" + path
+		if preview {
+			requestPath += "?preview=true"
+		}
+		req := httptest.NewRequest(method, requestPath, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
@@ -73,7 +78,10 @@ func TestInstallerAccessAndGeneration(t *testing.T) {
 	require.Equal(t, 403, call("GET", "options").Code)
 	require.Equal(t, 403, call("POST", "generate").Code)
 	role = service.RoleAdmin
+	require.Equal(t, 403, call("POST", "generate").Code)
+	preview = true
 	require.Equal(t, 200, call("POST", "generate").Code)
+	preview = false
 	role = service.RoleUser
 	settings.values[service.SettingKeyInstallersEnabled] = "true"
 	opts := call("GET", "options")
@@ -149,10 +157,32 @@ func TestInstallerAccessAndGeneration(t *testing.T) {
 				require.NotContains(t, opts.Body.String(), `"`+selected+`"`)
 				require.Equal(t, 403, call("POST", "generate").Code)
 				role = service.RoleAdmin
+				require.Equal(t, 403, call("POST", "generate").Code)
+				adminOptions := call("GET", "options")
+				require.Contains(t, adminOptions.Body.String(), `"tools":["`+published+`"]`)
+				require.NotContains(t, adminOptions.Body.String(), `"`+selected+`"`)
+				preview = true
 				require.Equal(t, 200, call("POST", "generate").Code)
+				require.Contains(t, call("GET", "options").Body.String(), `"tools":["codex","claude"]`)
 				role = service.RoleUser
+				require.Equal(t, 403, call("POST", "generate").Code)
+				preview = false
 			}
 		}
 	}
 
+	// Admin commands from the user console obey publication changes too.
+	role = service.RoleAdmin
+	repo.key.User.Role = service.RoleAdmin
+	selected = "codex"
+	settings.values["installer_config"] = `{"base_url":"https://relay.example","public_tools":["codex"]}`
+	ticket = issue()
+	settings.values["installer_config"] = `{"base_url":"https://relay.example","public_tools":["claude"]}`
+	require.Equal(t, 403, redeem(ticket).Code)
+	preview = true
+	ticket = issue()
+	require.Equal(t, 200, redeem(ticket).Code)
+	ticket = issue()
+	repo.key.User.Role = service.RoleUser
+	require.Equal(t, 403, redeem(ticket).Code)
 }
