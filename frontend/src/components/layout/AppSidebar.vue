@@ -823,6 +823,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/lottery', label: t('lottery.title'), icon: GiftIcon, hideInSimpleMode: true, featureFlag: makeSidebarFlag(FeatureFlags.lottery) },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
+    { path: '/install', label: t('installers.title'), icon: TutorialIcon, featureFlag: makeSidebarFlag(FeatureFlags.installers) },
     { path: '/tutorials', label: t('tutorials.title'), icon: TutorialIcon },
     { path: '/support-tickets', label: t('nav.supportTickets'), icon: SupportTicketIcon, featureFlag: flagUserSupportTickets, badge: () => supportTicketStore.userUnread },
     { path: '/security-records', label: t('securityRecords.title'), icon: ShieldIcon },
@@ -902,6 +903,7 @@ const adminNavItems = computed((): NavItem[] => {
     ] },
     { path: '/admin/my-operations', label: t('imageMaster.operations'), icon: AccountOpsIcon, expandOnly: true, children: [
       { path: '/admin/homepage', label: t('homepage.title'), icon: HomepageIcon },
+      { path: '/admin/installers', label: t('installers.manage'), icon: TutorialIcon, noticeId: NEW_FEATURE_NOTICES.cliInstallers, featureFlag: () => authStore.isAdmin },
       { path: '/admin/tutorials', label: t('tutorials.manage'), icon: TutorialIcon },
       { path: '/admin/image-master', label: t('imageMaster.title'), icon: GalleryIcon },
       { path: '/admin/subscription-conversion', label: t('subscriptionConversion.title'), icon: CreditCardIcon },

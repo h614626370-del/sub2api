@@ -1,3 +1,4 @@
+import installers from './installers'
 import tutorials from './tutorials'
 import homepage from './homepage'
 import subscriptionConversion from './subscriptionConversion'
@@ -49,6 +50,7 @@ import latencyObservability from './latencyObservability'
 import autoConfig from './autoConfig'
 
 export default {
+  installers,
   tutorials,
   subscriptionConversion,
   homepage,

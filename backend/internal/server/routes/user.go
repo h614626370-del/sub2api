@@ -8,6 +8,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 )
 
 // RegisterUserRoutes 注册用户相关路由（需要认证）
@@ -18,6 +19,7 @@ func RegisterUserRoutes(
 	auditLog middleware.AuditLogMiddleware,
 	settingService *service.SettingService,
 	panelRateLimiter *middleware.PanelRateLimiter,
+	installerCache *redis.Client,
 ) {
 	authenticated := v1.Group("")
 	authenticated.Use(gin.HandlerFunc(jwtAuth))
@@ -26,6 +28,10 @@ func RegisterUserRoutes(
 	authenticated.Use(panelRateLimiter.Global())
 	// 用户管理面变更类操作入审计（含 TOTP 启用/禁用、step-up 验证、密码修改等安全事件）
 	authenticated.Use(gin.HandlerFunc(auditLog))
+	if settingService != nil && h.APIKey != nil {
+		h.APIKey.RegisterInstallers(authenticated.Group("/install"), settingService, installerCache)
+		v1.POST("/install/redeem", panelRateLimiter.PublicIP(), h.APIKey.RedeemInstaller(settingService, installerCache))
+	}
 	if h.Tutorial != nil {
 		h.Tutorial.RegisterUser(authenticated.Group("/tutorials"))
 		publicTutorials := v1.Group("/public/tutorials")
