@@ -59,7 +59,9 @@ func TestMigrationCLIFailsWithoutStartingSetupOrRedis(t *testing.T) {
 			_ = conn.Close()
 		}
 	}()
-	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+	address, ok := listener.Addr().(*net.TCPAddr)
+	require.True(t, ok)
+	port := strconv.Itoa(address.Port)
 	for _, flag := range []string{"-migrate-only", "-check-migrations"} {
 		t.Run(flag, func(t *testing.T) {
 			code, output := runMigrationCLIWithEnv(t, []string{"DATABASE_PORT=" + port}, flag)
