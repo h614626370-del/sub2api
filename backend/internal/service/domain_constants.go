@@ -55,7 +55,11 @@ const (
 	PlatformCline       = domain.PlatformCline
 	PlatformMistral     = domain.PlatformMistral
 	PlatformQwen        = domain.PlatformQwen
-	PlatformComposite   = domain.PlatformComposite
+	PlatformMiMo        = domain.PlatformMiMo
+	PlatformDoubao      = domain.PlatformDoubao
+	PlatformHunyuan     = domain.PlatformHunyuan
+
+	PlatformComposite = domain.PlatformComposite
 	// PlatformKiro is retained for unsupported-platform threshold tests and legacy
 	// account rows. Scheduling-threshold evaluation never pauses kiro accounts.
 	PlatformKiro = "kiro"
@@ -220,6 +224,8 @@ const OIDCConnectSyntheticEmailDomain = "@oidc-connect.invalid"
 // WeChatConnectSyntheticEmailDomain 是 WeChat Connect 用户的合成邮箱后缀（RFC 保留域名）。
 const WeChatConnectSyntheticEmailDomain = "@wechat-connect.invalid"
 
+const QQConnectSyntheticEmailDomain = "@qq-connect.invalid"
+
 // DingTalkConnectSyntheticEmailDomain 是 DingTalk Connect 用户的合成邮箱后缀（RFC 保留域名）。
 const DingTalkConnectSyntheticEmailDomain = "@dingtalk-connect.invalid"
 
@@ -260,13 +266,15 @@ const (
 	SettingKeyCyberPolicyUserAllowlist            = "cyber_policy_user_allowlist"           // Platform user IDs with log-only cyber handling
 
 	// 邮件服务设置
-	SettingKeySMTPHost     = "smtp_host"      // SMTP服务器地址
-	SettingKeySMTPPort     = "smtp_port"      // SMTP端口
-	SettingKeySMTPUsername = "smtp_username"  // SMTP用户名
-	SettingKeySMTPPassword = "smtp_password"  // SMTP密码（加密存储）
-	SettingKeySMTPFrom     = "smtp_from"      // 发件人地址
-	SettingKeySMTPFromName = "smtp_from_name" // 发件人名称
-	SettingKeySMTPUseTLS   = "smtp_use_tls"   // 是否使用TLS
+	SettingKeySMTPHost      = "smtp_host"      // SMTP服务器地址
+	SettingKeySMTPPort      = "smtp_port"      // SMTP端口
+	SettingKeySMTPUsername  = "smtp_username"  // SMTP用户名
+	SettingKeySMTPPassword  = "smtp_password"  // SMTP密码（加密存储）
+	SettingKeySMTPFrom      = "smtp_from"      // 发件人地址
+	SettingKeySMTPFromName  = "smtp_from_name" // 发件人名称
+	SettingKeySMTPUseTLS    = "smtp_use_tls"   // 是否使用TLS
+	SettingKeyEmailProvider = "email_provider" // 邮件发送服务商（smtp/resend）
+	SettingKeyResendAPIKey  = "resend_api_key" // Resend API 密钥（AES-GCM 加密存储）
 
 	// Cloudflare Turnstile 设置
 	SettingKeyTurnstileEnabled   = "turnstile_enabled"    // 是否启用 Turnstile 验证
@@ -315,6 +323,12 @@ const (
 	SettingKeyLinuxDoConnectClientID     = "linuxdo_connect_client_id"
 	SettingKeyLinuxDoConnectClientSecret = "linuxdo_connect_client_secret"
 	SettingKeyLinuxDoConnectRedirectURL  = "linuxdo_connect_redirect_url"
+
+	SettingKeyQQConnectEnabled             = "qq_connect_enabled"
+	SettingKeyQQConnectAppID               = "qq_connect_app_id"
+	SettingKeyQQConnectAppKey              = "qq_connect_app_key"
+	SettingKeyQQConnectRedirectURL         = "qq_connect_redirect_url"
+	SettingKeyQQConnectFrontendRedirectURL = "qq_connect_frontend_redirect_url"
 
 	// DingTalk Connect OAuth 登录设置
 	SettingKeyDingTalkConnectEnabled                 = "dingtalk_connect_enabled"
@@ -830,6 +844,8 @@ const AdminAPIKeyPrefix = "admin-"
 
 // SettingKeyAllowUserViewErrorRequests controls whether end users can view
 // their own failed requests on the usage page. Default false (opt-in).
+const SettingKeyErrorRequestsBalanceMode = "error_requests_balance_mode"
+
 const SettingKeyAllowUserViewErrorRequests = "allow_user_view_error_requests"
 
 // SettingKeyUsageShowLongContextBadge controls whether the long-context

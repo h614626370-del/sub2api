@@ -294,6 +294,7 @@ interface Props {
   platform: GroupPlatform | null
   siteName?: string
   allowMessagesDispatch?: boolean
+  initialClient?: string
 }
 
 interface Emits {
@@ -519,6 +520,13 @@ const clientTabs = computed((): TabConfig[] => {
       ]
   }
 })
+
+// The hub requests a tab, but the existing platform capability list remains authoritative.
+watch([() => props.initialClient, () => props.show, clientTabs], () => {
+  if (props.show && props.initialClient && clientTabs.value.some(tab => tab.id === props.initialClient)) {
+    activeClientTab.value = props.initialClient
+  }
+}, { immediate: true })
 
 // Shell tabs (3 types for environment variable based configs)
 const shellTabs: TabConfig[] = [
@@ -1043,6 +1051,8 @@ model = "${modelToml}"
 review_model = "${modelToml}"
 service_tier = "fast"
 ${reasoningEffortLine}${codexLocalCatalogToml.value}
+[sandbox_workspace_write]
+network_access = true
 
 [model_providers.OpenAI]
 name = "${providerName}"

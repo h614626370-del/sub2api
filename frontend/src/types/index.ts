@@ -34,7 +34,7 @@ export interface NotifyEmailEntry {
 
 // ==================== User & Auth Types ====================
 
-export type UserAuthProvider = 'email' | 'linuxdo' | 'oidc' | 'wechat' | 'github' | 'google' | 'dingtalk'
+export type UserAuthProvider = 'email' | 'linuxdo' | 'oidc' | 'wechat' | 'github' | 'google' | 'dingtalk' | 'qq'
 
 export interface UserAuthBindingStatus {
   bound?: boolean
@@ -84,6 +84,7 @@ export interface User {
   linuxdo_bound?: boolean
   oidc_bound?: boolean
   wechat_bound?: boolean
+  qq_bound?: boolean
   role: 'admin' | 'user' | 'observer' // User role for authorization
   balance: number // User balance for API usage
   frozen_balance?: number // Balance currently held by async batch jobs
@@ -102,7 +103,20 @@ export interface User {
   deleted_at?: string | null
 }
 
+export interface UserDisplayMetric {
+  value: number | null
+  sampled_at: string | null
+  stale: boolean
+}
+export interface UserDisplaySnapshot {
+  concurrency: UserDisplayMetric
+  rpm: UserDisplayMetric
+  refreshing: boolean
+}
+
 export interface AdminUser extends User {
+  live_usage?: UserDisplaySnapshot
+
   auto_credit_outstanding?: string
   // 管理员备注（普通用户接口不返回）
   notes: string
@@ -215,6 +229,11 @@ export interface LoginAgreementDocument {
 }
 
 export interface PublicSettings {
+  theme_primary?: string
+  theme_neutral?: string
+  theme_radius?: number
+  theme_font?: string
+  theme_default_mode?: string
   excel_bps_enabled?: boolean
   prism_browser_enabled?: boolean
   registration_enabled: boolean
@@ -257,6 +276,7 @@ export interface PublicSettings {
   custom_endpoints: CustomEndpoint[]
   linuxdo_oauth_enabled: boolean
   dingtalk_oauth_enabled?: boolean
+  qq_oauth_enabled?: boolean
   wechat_oauth_enabled: boolean
   wechat_oauth_open_enabled?: boolean
   wechat_oauth_mp_enabled?: boolean
@@ -311,6 +331,8 @@ export interface PublicSettings {
   usage_show_cache_rate_to_users?: boolean
   /** 是否向终端用户展示上游响应里声明的实际模型。缺失时按关闭处理。 */
   usage_show_upstream_response_model_to_users?: boolean
+  /** True when the deployment configures MCP_PUBLIC_URL; MCP is disabled otherwise. */
+  mcp_enabled?: boolean
 }
 
 export interface AuthResponse {
@@ -666,6 +688,8 @@ export interface AdminGroup extends Group {
   // 管理端的 name / description 始终是原字段，各语言译文另放在 i18n 里
   i18n?: GroupI18n
   force_openai_fast: boolean
+  force_openai_fast_oauth_only?: boolean
+  force_openai_ultrafast_oauth_only?: boolean
   force_openai_ultrafast: boolean
   free_openai_fast: boolean
   free_openai_ultrafast: boolean
@@ -715,6 +739,8 @@ export interface CodexModelsManifestConfig {
   enabled: boolean
   account_ids: number[]
   fallback_to_scheduler: boolean
+  // Keep upstream-hidden Codex automatic modes (codex-auto-*) in the manifest.
+  keep_hidden_auto_modes?: boolean
 }
 
 export type CompositeRouteMatchType = 'exact' | 'prefix'
@@ -869,6 +895,8 @@ export interface CreateGroupRequest {
   monthly_limit_usd?: number | null
   long_context_pricing_enabled?: boolean
   force_openai_fast?: boolean
+  force_openai_fast_oauth_only?: boolean
+  force_openai_ultrafast_oauth_only?: boolean
   force_openai_ultrafast?: boolean
   free_openai_fast?: boolean
   free_openai_ultrafast?: boolean
@@ -942,6 +970,8 @@ export interface UpdateGroupRequest {
   monthly_limit_usd?: number | null
   long_context_pricing_enabled?: boolean
   force_openai_fast?: boolean
+  force_openai_fast_oauth_only?: boolean
+  force_openai_ultrafast_oauth_only?: boolean
   force_openai_ultrafast?: boolean
   free_openai_fast?: boolean
   free_openai_ultrafast?: boolean
@@ -1024,6 +1054,7 @@ export interface ClaudeModel {
 }
 
 export interface Proxy {
+  initial_static_eligible?: boolean
   id: number
   name: string
   protocol: ProxyProtocol
@@ -1033,6 +1064,7 @@ export interface Proxy {
   username: string | null
   password?: string | null
   status: 'active' | 'inactive' | 'expired'
+  oauth_usage_today?: number // Automatic OAuth IP selections today (Asia/Shanghai)
   account_count?: number // Number of accounts using this proxy
   latency_ms?: number
   latency_status?: 'success' | 'failed'
@@ -1047,6 +1079,7 @@ export interface Proxy {
   quality_grade?: string
   quality_summary?: string
   quality_checked?: number
+  latency_checked_at?: string
   expires_at: string | null
   fallback_mode: 'none' | 'proxy' | 'direct'
   backup_proxy_id?: number | null
@@ -1080,6 +1113,8 @@ export interface ProxyQualityCheckResult {
   exit_ip?: string
   country?: string
   country_code?: string
+  region?: string
+  city?: string
   base_latency_ms?: number
   passed_count: number
   warn_count: number
@@ -1471,6 +1506,7 @@ export interface Account {
   opencode_go_usage?: OpenCodeGoUsageState
   // Extra fields including Codex usage, OpenAI compact capability, and model-level rate limits.
   extra?: (CodexUsageSnapshot & OpenAICompactState & {
+    model_whitelist_auto_sync?: { enabled: boolean }
     model_rate_limits?: Record<string, { rate_limited_at: string; rate_limit_reset_at: string }>
     antigravity_credits_overages?: Record<string, { activated_at: string; active_until: string }>
     upstream_billing_provider?: 'new_api'
@@ -1625,6 +1661,9 @@ export interface AccountSchedulerGroupScore {
 
 // Account Usage types
 export interface WindowStats {
+  updated_at?: string
+  lifetime_status?: 'loading' | 'ready' | 'stale' | 'unavailable'
+  lifetime_updated_at?: string
   requests: number
   tokens: number
   cost: number // Account cost (account multiplier)
@@ -1632,6 +1671,7 @@ export interface WindowStats {
   user_cost?: number
   lifetime_tokens?: number // All-time totals (no time filter)
   lifetime_cost?: number
+  upstream_errors?: number | null // Today stats only; absent when ops monitoring is disabled
 }
 
 export interface UsageProgress {
@@ -2085,6 +2125,8 @@ export interface UsageLog {
   account_id: number | null
   request_id: string
   model: string
+  /** Final response model; only present for user rows when the channel enables expose_response_model. */
+  response_model?: string | null
   service_tier?: string | null
   reasoning_effort?: string | null
   inbound_endpoint?: string | null
@@ -2545,6 +2587,7 @@ export interface UserErrorRequest {
 }
 
 export interface UserErrorRequestDetail extends UserErrorRequest {
+  request_id?: string
   reset_reason?: string
   error_body: string
   upstream_status_code?: number
@@ -2595,6 +2638,7 @@ export interface AccountUsageHistory {
   cost: number
   actual_cost: number // Account cost (account multiplier)
   user_cost: number // User/API key billed cost (group multiplier)
+  upstream_errors?: number | null // Absent when ops monitoring is disabled
 }
 
 export interface AccountUsageSummary {
@@ -2610,6 +2654,8 @@ export interface AccountUsageSummary {
   avg_daily_requests: number
   avg_daily_tokens: number
   avg_duration_ms: number
+  total_upstream_errors?: number | null // Absent when ops monitoring is disabled
+  today_upstream_errors?: number | null
   today: {
     date: string
     cost: number

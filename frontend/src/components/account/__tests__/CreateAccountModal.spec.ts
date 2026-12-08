@@ -87,6 +87,9 @@ vi.mock('@/api/admin', () => ({
       importCodexSession: importCodexSessionMock,
       createOpenAICodexPAT: createOpenAICodexPATMock,
     },
+    antigravity: {
+      refreshAntigravityToken: vi.fn().mockResolvedValue({ access_token: 'test-access-token' }),
+    },
     settings: {
       getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
       getSettings: vi.fn().mockResolvedValue({}),
@@ -1472,6 +1475,53 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     expect(probeUpstreamBillingMock).not.toHaveBeenCalled()
   })
 
+  describe('account scheduling threshold override', () => {
+    const toggleSelector = '[data-testid="create-account-scheduling-threshold"]'
+    const enabledSelector = '[data-testid="create-account-scheduling-threshold-enabled"]'
+    const valueSelector = '[data-testid="create-account-scheduling-threshold-value"]'
+
+    it('is hidden for OAuth-based creation, which never writes the threshold', async () => {
+      const wrapper = mountModal()
+      await selectButtonByText(wrapper, 'OpenAI')
+      expect(wrapper.find(toggleSelector).exists()).toBe(false)
+
+      await selectButtonByText(wrapper, 'API Key')
+      expect(wrapper.find(toggleSelector).exists()).toBe(true)
+    })
+
+    it('writes the threshold into credentials for API key accounts', async () => {
+      const wrapper = mountModal()
+      await selectButtonByText(wrapper, 'OpenAI')
+      await selectButtonByText(wrapper, 'API Key')
+      await wrapper.get(enabledSelector).setValue(true)
+      await wrapper.get(valueSelector).setValue(80)
+      await wrapper.get('form#create-account-form input[type="text"]').setValue('threshold account')
+      await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
+      await wrapper.get('form#create-account-form').trigger('submit.prevent')
+      await flushPromises()
+
+      expect(createAccountMock).toHaveBeenCalledTimes(1)
+      expect(createAccountMock.mock.calls[0]?.[0]?.credentials?.account_scheduling_threshold).toBe(80)
+    })
+
+    it('does not carry the previous value over to the next created account', async () => {
+      const wrapper = mountModal()
+      await selectButtonByText(wrapper, 'OpenAI')
+      await selectButtonByText(wrapper, 'API Key')
+      await wrapper.get(enabledSelector).setValue(true)
+      await wrapper.get(valueSelector).setValue(80)
+
+      await wrapper.setProps({ show: false })
+      await wrapper.setProps({ show: true })
+      await selectButtonByText(wrapper, 'OpenAI')
+      await selectButtonByText(wrapper, 'API Key')
+
+      expect((wrapper.get(enabledSelector).element as HTMLInputElement).checked).toBe(false)
+      await wrapper.get(enabledSelector).setValue(true)
+      expect((wrapper.get(valueSelector).element as HTMLInputElement).value).toBe('100')
+    })
+  })
+
   it('submits OpenCode Zen default protocol rules with adaptive endpoints', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenCode')
@@ -1682,7 +1732,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     const labels = (testid: string) =>
       wrapper.get(`[data-testid="${testid}"]`).findAll('button').map(button => button.text().trim())
     expect(labels('platform-row-cn')).toEqual(['Kimi', 'Zhipu GLM', 'DeepSeek', 'MiniMax'])
-    expect(labels('platform-row-aggregators')).toEqual(['OpenCode', 'Sub2API / New API', 'Command Code', 'Cline', 'Mistral', 'Qwen'])
+    expect(labels('platform-row-aggregators')).toEqual(['OpenCode', 'Sub2API / New API', 'Command Code', 'Cline', 'Mistral', 'Qwen', 'MiMo', 'Doubao', 'Hunyuan'])
   })
 
   it('creates a Cline account without an account type and with only the Chat Completions endpoint', async () => {
@@ -1724,6 +1774,27 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
         api_key: 'fixture-qwen-key', account_mode: 'payg', api_protocol: 'adaptive',
         base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
         api_base_urls: { chat_completions: 'https://dashscope.aliyuncs.com/compatible-mode/v1' },
+      },
+    })
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials.api_base_urls).not.toHaveProperty('responses')
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).not.toHaveProperty('model_mapping')
+  })
+
+  it.each([['mimo', 'https://api.xiaomimimo.com/v1'], ['doubao', 'https://ark.cn-beijing.volces.com/api/v3'], ['hunyuan', 'https://api.hunyuan.cloud.tencent.com/v1']])('creates %s as an independent Chat Completions platform', async (platform, baseURL) => {
+    const wrapper = mountModal()
+    await wrapper.get(`[data-testid="platform-button-${platform}"]`).trigger('click')
+    expect(wrapper.find('[data-testid="generic-account-mode"]').exists()).toBe(false)
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('Qwen fixture')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('fixture-qwen-key')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock).toHaveBeenCalledTimes(1)
+    expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({
+      platform, type: 'apikey',
+      credentials: {
+        api_key: 'fixture-qwen-key', account_mode: 'payg', api_protocol: 'adaptive',
+        base_url: baseURL,
+        api_base_urls: { chat_completions: baseURL },
       },
     })
     expect(createAccountMock.mock.calls[0]?.[0]?.credentials.api_base_urls).not.toHaveProperty('responses')
@@ -1962,6 +2033,33 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     await submitApiKeyAccount('anthropic', false, true)
 
     expect(createAccountMock.mock.calls[0]?.[0]?.upstream_billing_probe_enabled).toBe(false)
+  })
+
+  it('preserves Antigravity account options for every refresh token imported', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'Antigravity')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('Antigravity import')
+    for (const option of ['mixedScheduling', 'allowOverages']) {
+      const label = wrapper.findAll('label').find(label => label.text() === `admin.accounts.${option}`)
+      if (!label) throw new Error(`Missing ${option} checkbox`)
+      await label.get('input').setValue(true)
+    }
+    await wrapper.get('[data-testid="upstream-request-id-header"]').setValue('x-trace-id')
+    await wrapper.get('#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    wrapper.getComponent(OAuthAuthorizationFlowStub).vm.$emit('validate-refresh-token', 'test-one\ntest-two')
+    await flushPromises()
+
+    expect(createAccountMock).toHaveBeenCalledTimes(2)
+    for (const [payload] of createAccountMock.mock.calls) {
+      expect(payload.extra).toEqual({
+        mixed_scheduling: true,
+        cost_multiplier: 0.1,
+        allow_overages: true,
+        upstream_request_id_header: 'x-trace-id',
+      })
+    }
+    wrapper.unmount()
   })
 
   it('antigravity upstream 创建默认携带上游倍率探测开关', async () => {

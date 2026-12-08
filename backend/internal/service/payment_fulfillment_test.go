@@ -701,6 +701,37 @@ func TestRetryFulfillmentRejectsFreshRechargingLease(t *testing.T) {
 	require.Equal(t, OrderStatusRecharging, reloaded.Status)
 }
 
+func TestConvertedSubscriptionOrderRemainsTerminal(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusConverted, time.Now())
+	svc := &PaymentService{entClient: client}
+	notification := &payment.PaymentNotification{
+		TradeNo: order.PaymentTradeNo,
+		OrderID: order.OutTradeNo,
+		Amount:  order.PayAmount,
+		Status:  payment.NotificationStatusSuccess,
+	}
+
+	require.NoError(t, svc.HandlePaymentNotification(ctx, notification, payment.TypeAlipay))
+	require.NoError(t, svc.HandlePaymentNotification(ctx, notification, payment.TypeAlipay))
+	require.NoError(t, svc.alreadyProcessed(ctx, order))
+	require.NoError(t, svc.ExecuteSubscriptionFulfillment(ctx, order.ID))
+	lease, err := svc.acquirePaymentFulfillmentLease(ctx, order)
+	require.NoError(t, err)
+	require.Nil(t, lease)
+	require.Equal(t, "INVALID_STATUS", infraerrors.Reason(svc.RetryFulfillment(ctx, order.ID)))
+
+	reloaded, err := client.PaymentOrder.Get(ctx, order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusConverted, reloaded.Status)
+	auditCount, err := client.PaymentAuditLog.Query().
+		Where(paymentauditlog.OrderIDEQ(strconv.FormatInt(order.ID, 10))).
+		Count(ctx)
+	require.NoError(t, err)
+	require.Zero(t, auditCount)
+}
+
 func TestAlreadyProcessedRecoversStaleRechargingLease(t *testing.T) {
 	ctx := context.Background()
 	client := newPaymentConfigServiceTestClient(t)
@@ -746,7 +777,7 @@ func TestFulfillmentLeaseVersionRejectsStaleWorker(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, firstLease)
 
-	_, err = client.PaymentOrder.UpdateOneID(order.ID).SetUpdatedAt(staleAt).Save(ctx)
+	_, err = client.PaymentOrder.UpdateOneID(order.ID).SetUpdatedAt(staleAt.UTC()).Save(ctx)
 	require.NoError(t, err)
 	time.Sleep(time.Millisecond)
 	staleOrder, err := client.PaymentOrder.Get(ctx, order.ID)
@@ -872,7 +903,7 @@ func TestExecuteBalanceFulfillmentRecoversAfterRedeemWithoutCreditingAgain(t *te
 		ClearPlanID().
 		ClearSubscriptionGroupID().
 		ClearSubscriptionDays().
-		SetUpdatedAt(staleAt).
+		SetUpdatedAt(staleAt.UTC()).
 		Save(ctx)
 	require.NoError(t, err)
 
@@ -1046,7 +1077,7 @@ func TestExecuteSubscriptionFulfillmentRecoversCommittedAssignmentWithoutExtendi
 	// must make replay a no-op for the subscription entitlement.
 	_, err = client.PaymentOrder.UpdateOneID(order.ID).
 		SetStatus(OrderStatusRecharging).
-		SetUpdatedAt(staleAt).
+		SetUpdatedAt(staleAt.UTC()).
 		ClearCompletedAt().
 		Save(ctx)
 	require.NoError(t, err)
@@ -1105,7 +1136,9 @@ func createPaymentFulfillmentSubscriptionOrder(
 		SetExpiresAt(time.Now().Add(time.Hour)).
 		SetClientIP("127.0.0.1").
 		SetSrcHost("api.example.com").
-		SetUpdatedAt(updatedAt).
+		// SQLite stores fixture timestamps as text; use the same UTC
+		// representation as the production lease comparison and writes.
+		SetUpdatedAt(updatedAt.UTC()).
 		Save(ctx)
 	require.NoError(t, err)
 	return order

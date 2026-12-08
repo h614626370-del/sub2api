@@ -160,6 +160,12 @@ func DetectModelPlatform(model string) (string, bool) {
 			return PlatformMiniMax, true
 		case "qwen", "dashscope":
 			return PlatformQwen, true
+		case "mimo":
+			return PlatformMiMo, true
+		case "doubao":
+			return PlatformDoubao, true
+		case "hunyuan":
+			return PlatformHunyuan, true
 		case "mistral":
 			return PlatformMistral, true
 		case "typesafe", "jev":
@@ -193,12 +199,19 @@ func DetectModelPlatform(model string) (string, bool) {
 		return PlatformGrok, true
 	case normalized == "k3",
 		normalized == "k3-256k",
+		isKimiK31Model(normalized),
 		strings.HasPrefix(normalized, "kimi-"),
 		strings.HasPrefix(normalized, "moonshot-"):
 		return PlatformKimi, true
 	case normalized == "qwen", strings.HasPrefix(normalized, "qwen-"),
 		len(normalized) > 4 && strings.HasPrefix(normalized, "qwen") && normalized[4] >= '0' && normalized[4] <= '9':
 		return PlatformQwen, true
+	case strings.HasPrefix(normalized, "mimo-"):
+		return PlatformMiMo, true
+	case strings.HasPrefix(normalized, "doubao-"):
+		return PlatformDoubao, true
+	case strings.HasPrefix(normalized, "hunyuan-"):
+		return PlatformHunyuan, true
 	case strings.HasPrefix(normalized, "glm-"):
 		return PlatformZhipu, true
 	case strings.HasPrefix(normalized, "mistral-"),
