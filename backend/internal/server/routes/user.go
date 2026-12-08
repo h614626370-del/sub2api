@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/handler"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/redissession"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
@@ -29,8 +30,9 @@ func RegisterUserRoutes(
 	// 用户管理面变更类操作入审计（含 TOTP 启用/禁用、step-up 验证、密码修改等安全事件）
 	authenticated.Use(gin.HandlerFunc(auditLog))
 	if settingService != nil && h.APIKey != nil {
-		h.APIKey.RegisterInstallers(authenticated.Group("/install"), settingService, installerCache)
-		v1.POST("/install/redeem", panelRateLimiter.PublicIP(), h.APIKey.RedeemInstaller(settingService, installerCache))
+		grants := redissession.New(installerCache, "installer:grant", service.InstallerGrantTTL)
+		h.APIKey.RegisterInstallers(authenticated.Group("/install"), settingService, grants)
+		v1.POST("/install/redeem", panelRateLimiter.PublicIP(), h.APIKey.RedeemInstaller(settingService, grants))
 	}
 	if h.Tutorial != nil {
 		h.Tutorial.RegisterUser(authenticated.Group("/tutorials"))

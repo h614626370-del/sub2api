@@ -72,6 +72,7 @@ func TestGuideInstallerEntryPoints(t *testing.T) {
 					t.Skipf("shell unavailable: %s", shell)
 				}
 				require.NoError(t, os.WriteFile(filename, []byte(body), 0600))
+				//nolint:gosec // G702: executes only generated fixture scripts with fixed help flags in the test's private directory.
 				out, err := exec.Command(shell, args...).CombinedOutput()
 				require.NoError(t, err, "%s", out)
 				require.Contains(t, strings.ToLower(string(out)), "launch")

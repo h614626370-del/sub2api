@@ -1,27 +1,40 @@
-package handler
+package routes
 
 import (
 	"context"
 	"encoding/json"
-	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/redissession"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 )
 
-type installerSettingsRepo struct{ *settingHandlerPublicRepoStub }
+type installerSettingsRepo struct {
+	service.SettingRepository
+	values map[string]string
+}
 
 func (r *installerSettingsRepo) GetValue(_ context.Context, key string) (string, error) {
 	return r.values[key], nil
+}
+
+func (r *installerSettingsRepo) GetMultiple(_ context.Context, keys []string) (map[string]string, error) {
+	values := make(map[string]string, len(keys))
+	for _, key := range keys {
+		values[key] = r.values[key]
+	}
+	return values, nil
 }
 
 type installerKeyRepo struct {
@@ -43,8 +56,8 @@ func (r *installerKeyRepo) ListByUserID(_ context.Context, uid int64, _ paginati
 }
 func TestInstallerAccessAndGeneration(t *testing.T) {
 	repo := &installerKeyRepo{key: service.APIKey{ID: 4, UserID: 12, Key: "private-fixture-key", Name: "work", Status: "active", Group: &service.Group{Platform: "openai", Status: "active"}}}
-	settings := &settingHandlerPublicRepoStub{values: map[string]string{"installer_config": `{"base_url":"https://relay.example"}`}}
-	keys := NewAPIKeyHandler(service.NewAPIKeyService(repo, nil, nil, nil, nil, nil, &config.Config{}))
+	settings := &installerSettingsRepo{values: map[string]string{"installer_config": `{"base_url":"https://relay.example"}`}}
+	keys := handler.NewAPIKeyHandler(service.NewAPIKeyService(repo, nil, nil, nil, nil, nil, &config.Config{}))
 	router := gin.New()
 	uid := repo.key.UserID
 	role := service.RoleUser
@@ -54,10 +67,11 @@ func TestInstallerAccessAndGeneration(t *testing.T) {
 	})
 	store := miniredis.RunT(t)
 	cache := redis.NewClient(&redis.Options{Addr: store.Addr()})
-	t.Cleanup(func() { cache.Close() })
-	svc := service.NewSettingService(&installerSettingsRepo{settings}, &config.Config{})
-	keys.RegisterInstallers(router.Group("/install"), svc, cache)
-	router.POST("/redeem", keys.RedeemInstaller(svc, cache))
+	t.Cleanup(func() { require.NoError(t, cache.Close()) })
+	svc := service.NewSettingService(settings, &config.Config{})
+	grants := redissession.New(cache, "installer:grant", service.InstallerGrantTTL)
+	keys.RegisterInstallers(router.Group("/install"), svc, grants)
+	router.POST("/redeem", keys.RedeemInstaller(svc, grants))
 	selected := "codex"
 	preview := false
 	call := func(method, path string) *httptest.ResponseRecorder {
@@ -119,7 +133,7 @@ func TestInstallerAccessAndGeneration(t *testing.T) {
 	require.Contains(t, raw.Body.String(), repo.key.Key)
 	require.Equal(t, 401, redeem(ticket).Code)
 	ticket = issue()
-	store.FastForward(installerGrantTTL)
+	store.FastForward(service.InstallerGrantTTL)
 	require.Equal(t, 401, redeem(ticket).Code)
 	ticket = issue()
 	settings.values[service.SettingKeyInstallersEnabled] = "false"

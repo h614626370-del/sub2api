@@ -4,15 +4,12 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"errors"
-	"github.com/redis/go-redis/v9"
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/redissession"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -49,7 +46,7 @@ func RegisterInstallerAdmin(group *gin.RouterGroup, settings *service.SettingSer
 
 // Private options expose key IDs and names only. Generation reloads both the
 // settings and the key so a stale browser cannot bypass revocation or unpublishing.
-func (h *APIKeyHandler) RegisterInstallers(group *gin.RouterGroup, settings *service.SettingService, cache *redis.Client) {
+func (h *APIKeyHandler) RegisterInstallers(group *gin.RouterGroup, settings *service.SettingService, cache *redissession.Store) {
 	group.Use(func(c *gin.Context) {
 		c.Header("Cache-Control", "private, no-store")
 		cfg, err := settings.InstallerConfig(c.Request.Context())
@@ -128,14 +125,12 @@ type installerGrant struct {
 	AdminPreview bool  `json:"admin_preview,omitempty"`
 }
 
-const installerGrantTTL = 10 * time.Minute
-
 func installerGrantKey(token string) string {
 	sum := sha256.Sum256([]byte(token))
-	return "installer:grant:" + hex.EncodeToString(sum[:])
+	return hex.EncodeToString(sum[:])
 }
 
-func (h *APIKeyHandler) generateInstaller(cache *redis.Client, forCommand bool) gin.HandlerFunc {
+func (h *APIKeyHandler) generateInstaller(cache *redissession.Store, forCommand bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		subject, ok := middleware.GetAuthSubjectFromContext(c)
 		if !ok {
@@ -164,7 +159,11 @@ func (h *APIKeyHandler) generateInstaller(cache *redis.Client, forCommand bool) 
 			response.BadRequest(c, "This key is unavailable for the selected client")
 			return
 		}
-		cfg := c.MustGet("installerConfig").(service.InstallerConfig)
+		cfg, ok := c.MustGet("installerConfig").(service.InstallerConfig)
+		if !ok {
+			response.Error(c, 503, "Installer configuration is unavailable")
+			return
+		}
 		if !forCommand {
 			writeInstaller(c, cfg, req, key, false)
 			return
@@ -178,18 +177,21 @@ func (h *APIKeyHandler) generateInstaller(cache *redis.Client, forCommand bool) 
 			return
 		}
 		var random [32]byte
-		rand.Read(random[:])
+		if _, err := rand.Read(random[:]); err != nil {
+			response.Error(c, 503, "Could not issue installer command")
+			return
+		}
 		token := hex.EncodeToString(random[:])
-		data, err := json.Marshal(installerGrant{
+		err = cache.Set(c.Request.Context(), installerGrantKey(token), installerGrant{
 			installerSelection: req,
 			UserID:             subject.UserID,
 			AdminPreview:       c.GetBool("installerAdminPreview"),
 		})
-		if err != nil || cache.Set(c.Request.Context(), installerGrantKey(token), data, installerGrantTTL).Err() != nil {
+		if err != nil {
 			response.Error(c, 503, "Could not issue installer command")
 			return
 		}
-		response.Success(c, gin.H{"ticket": token, "expires_in": int(installerGrantTTL.Seconds())})
+		response.Success(c, gin.H{"ticket": token, "expires_in": int(service.InstallerGrantTTL.Seconds())})
 	}
 }
 
@@ -207,7 +209,7 @@ func writeInstaller(c *gin.Context, cfg service.InstallerConfig, req installerSe
 }
 
 // The terminal redeems a short-lived grant. Redis holds only the selection and owner ID.
-func (h *APIKeyHandler) RedeemInstaller(settings *service.SettingService, cache *redis.Client) gin.HandlerFunc {
+func (h *APIKeyHandler) RedeemInstaller(settings *service.SettingService, cache *redissession.Store) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "private, no-store")
 		c.Header("X-Content-Type-Options", "nosniff")
@@ -221,14 +223,14 @@ func (h *APIKeyHandler) RedeemInstaller(settings *service.SettingService, cache 
 			return
 		}
 		ctx := c.Request.Context()
-		data, err := cache.GetDel(ctx, installerGrantKey(token)).Bytes()
-		if errors.Is(err, redis.Nil) {
-			response.Unauthorized(c, "Command expired or already used. Generate a new command.")
+		var grant installerGrant
+		found, err := cache.Take(ctx, installerGrantKey(token), &grant)
+		if err != nil {
+			response.Error(c, 503, "Could not redeem installer command")
 			return
 		}
-		var grant installerGrant
-		if err != nil || json.Unmarshal(data, &grant) != nil {
-			response.Error(c, 503, "Could not redeem installer command")
+		if !found {
+			response.Unauthorized(c, "Command expired or already used. Generate a new command.")
 			return
 		}
 		key, err := h.apiKeyService.GetByID(ctx, grant.KeyID)

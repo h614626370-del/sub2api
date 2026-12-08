@@ -10,10 +10,12 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const SettingKeyInstallersEnabled = "installers_enabled"
 const installerConfigKey = "installer_config"
+const InstallerGrantTTL = 10 * time.Minute
 
 // Vendored from token_guide/scripts/{codex-cli,claude-cli}. The private download
 // supplies the selected user's credentials and the administrator's gateway settings.
@@ -149,30 +151,30 @@ func (cfg InstallerConfig) Render(tool, platform, key string) (string, error) {
 	vars := [][2]string{{"INSTALL_TOOL", tool}, {"INSTALL_BASE_URL", base}, {"INSTALL_MODEL", model}, {"INSTALL_API_KEY", key}}
 	var b strings.Builder
 	if platform == "windows" {
-		b.WriteString("\ufeff#Requires -Version 5.1\nparam([switch]$NoLaunch, [switch]$Help)\n$installerOptions = $PSBoundParameters\n$ErrorActionPreference = 'Stop'\n& {\n")
+		_, _ = b.WriteString("\ufeff#Requires -Version 5.1\nparam([switch]$NoLaunch, [switch]$Help)\n$installerOptions = $PSBoundParameters\n$ErrorActionPreference = 'Stop'\n& {\n")
 		// PowerShell environment changes outlive script scope. Restore them even on failure.
 		for _, v := range vars {
 			fmt.Fprintf(&b, "$previous%s = $env:%s\n", v[0], v[0])
 		}
-		b.WriteString("try {\n")
+		_, _ = b.WriteString("try {\n")
 		for _, v := range vars {
 			fmt.Fprintf(&b, "$env:%s = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%s'))\n", v[0], base64.StdEncoding.EncodeToString([]byte(v[1])))
 		}
-		b.WriteString("& {\n")
-		b.WriteString(body)
-		b.WriteString("\n} @installerOptions\n")
-		b.WriteString("\n} finally {\n")
+		_, _ = b.WriteString("& {\n")
+		_, _ = b.WriteString(body)
+		_, _ = b.WriteString("\n} @installerOptions\n")
+		_, _ = b.WriteString("\n} finally {\n")
 		for _, v := range vars {
 			fmt.Fprintf(&b, "$env:%s = $previous%s\n", v[0], v[0])
 		}
-		b.WriteString("}\n}\n")
+		_, _ = b.WriteString("}\n}\n")
 	} else {
-		b.WriteString("#!/usr/bin/env bash\nset -eu\numask 077\n")
+		_, _ = b.WriteString("#!/usr/bin/env bash\nset -eu\numask 077\n")
 		for _, v := range vars {
 			fmt.Fprintf(&b, "export %s='%s'\n", v[0], strings.ReplaceAll(v[1], "'", "'\\''"))
 		}
-		b.WriteString(strings.ReplaceAll(body, "\r\n", "\n"))
-		b.WriteByte('\n')
+		_, _ = b.WriteString(strings.ReplaceAll(body, "\r\n", "\n"))
+		_ = b.WriteByte('\n')
 	}
 	return b.String(), nil
 }
