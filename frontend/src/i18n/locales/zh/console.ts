@@ -17,6 +17,7 @@ import accountTestTiming from './accountTestTiming'
 import openaiAuth from './openaiAuth'
 import upstreamEntities from './upstreamEntities'
 import channelConfig from './channelConfig'
+import mediaGeneration from './mediaGeneration'
 import profitOps from './profitOps'
 import upstreamOps from './upstreamOps'
 import channelOps from './channelOps'
@@ -89,6 +90,7 @@ export default {
   channelOps,
   upstreamOps,
   channelConfig,
+  mediaGeneration,
   profitOps,
   controlledExperiments,
   accountOps,
