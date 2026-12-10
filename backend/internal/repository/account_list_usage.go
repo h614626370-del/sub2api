@@ -45,7 +45,11 @@ func (r *usageLogRepository) GetAccountListStatsBatch(ctx context.Context, ids [
 	if pending {
 		return nil, service.ErrAccountUsageBuilding
 	}
-	query := strings.ReplaceAll(accountUsageWindow, "($3::bigint=0 OR account_id=$3)", "account_id=ANY($3::bigint[])") + `
+	// Inline the bounds so the raw tail's time filter can use the usage_logs index.
+	query := strings.NewReplacer(
+		"WITH bounds AS (", "WITH bounds AS NOT MATERIALIZED (",
+		"($3::bigint=0 OR account_id=$3)", "account_id=ANY($3::bigint[])",
+	).Replace(accountUsageWindow) + `
  SELECT account_id,sum(requests),sum(tokens),sum(account_charge),sum(standard_charge),sum(user_charge)
  FROM facts GROUP BY account_id`
 	rows, err := tx.QueryContext(ctx, query, from, until, pq.Array(ids))

@@ -27,6 +27,12 @@ interface HomepageAssetInput {
   data?: string
 }
 
+interface HomepageArchive {
+  entry_file: string
+  html: string
+  assets: { name: string; data: string }[]
+}
+
 const endpoint = '/admin/homepage'
 
 export const homepageAPI = {
@@ -35,6 +41,12 @@ export const homepageAPI = {
   },
   async save(config: HomepageConfig & { assets?: HomepageAssetInput[] }, revision: number) {
     return (await apiClient.put<HomepageState>(endpoint, { ...config, revision })).data
+  },
+  async readArchive(file: File, signal: AbortSignal) {
+    return (await apiClient.post<HomepageArchive>(`${endpoint}/archive`, file, {
+      headers: { 'Content-Type': 'application/zip' },
+      signal,
+    })).data
   },
   async restore(revision: number) {
     return (await apiClient.post<HomepageState>(`${endpoint}/restore`, { revision })).data

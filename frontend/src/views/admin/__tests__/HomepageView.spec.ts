@@ -7,8 +7,10 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key, te: () =
 const { copyToClipboard } = vi.hoisted(() => ({ copyToClipboard: vi.fn() }))
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard }) }))
 vi.mock('@/components/layout/AppLayout.vue', () => ({ default: { template: '<div><slot /></div>' } }))
-vi.mock('@/components/common/BaseDialog.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('@/api/admin/homepage', () => ({ homepageAPI: { get: vi.fn(), save: vi.fn(), restore: vi.fn() } }))
+vi.mock('@/components/common/BaseDialog.vue', () => ({
+  default: { props: ['show', 'title'], template: '<div v-if="show" role="dialog"><slot /><slot name="footer" /></div>' },
+}))
+vi.mock('@/api/admin/homepage', () => ({ homepageAPI: { get: vi.fn(), save: vi.fn(), restore: vi.fn(), readArchive: vi.fn() } }))
 
 const custom: HomepageState = {
   enabled: true,
@@ -25,12 +27,48 @@ beforeEach(() => vi.resetAllMocks())
 const empty = { ...custom, enabled: false, public_origin: '', html: '', revision: 0 }
 
 async function chooseFiles(wrapper: ReturnType<typeof mount>, ...files: File[]) {
+  await wrapper.get('[aria-haspopup=dialog]').trigger('click')
   const input = wrapper.get<HTMLInputElement>('input[type=file]')
+  expect(input.attributes('accept')).toContain('.zip,.html')
+  expect(input.attributes('accept')).toContain('.js,.mjs')
   Object.defineProperty(input.element, 'files', { value: files, configurable: true })
   await input.trigger('change')
+  await flushPromises()
 }
 
 describe('Homepage file upload', () => {
+  it('replaces only the selected row under its original name on save', async () => {
+    const original = {
+      ...custom,
+      assets: [
+        { name: 'hero.webp', size: 3, digest: 'a', content_type: 'image/webp' },
+        { name: 'style.css', size: 4, digest: 'b', content_type: 'text/css' },
+      ],
+    }
+    vi.mocked(homepageAPI.get).mockResolvedValue(original)
+    vi.mocked(homepageAPI.save).mockResolvedValue({ ...original, revision: 4 })
+    const wrapper = mount(HomepageView)
+    await flushPromises()
+    const row = wrapper.findAll('li').find(row => row.text().includes('hero.webp'))!
+    await row.get('button[title="homepage.assets.replace"]').trigger('click')
+    expect(wrapper.get('input[type=file]').attributes('accept')).toBe('.webp')
+    expect(wrapper.get('input[type=file]').attributes()).not.toHaveProperty('multiple')
+    const dropZone = wrapper.get('[role=dialog] .border-dashed')
+    await dropZone.trigger('drop', { dataTransfer: { files: [new File(['wrong'], 'new.png')] } })
+    expect(wrapper.get('[role=dialog] [role=alert]').text()).toBe('homepage.errors.HOMEPAGE_REPLACEMENT_FORMAT')
+    await dropZone.trigger('drop', { dataTransfer: { files: [new File(['new'], 'replacement.webp')] } })
+    expect(wrapper.find('[role=dialog]').exists()).toBe(false)
+    expect(row.text()).toContain('homepage.assets.pending')
+    expect(wrapper.text()).not.toContain('replacement.webp')
+    expect(homepageAPI.save).not.toHaveBeenCalled()
+
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(homepageAPI.save).toHaveBeenCalledWith(expect.objectContaining({
+      assets: [{ name: 'hero.webp', data: 'bmV3' }, { name: 'style.css' }],
+    }), 3))
+    wrapper.unmount()
+  })
+
   it('shows the upload hint and requires an entry on first activation', async () => {
     vi.mocked(homepageAPI.get).mockResolvedValue(empty)
     const wrapper = mount(HomepageView)
@@ -93,6 +131,8 @@ describe('Homepage file upload', () => {
     const assets = [
       { name: '背景 图.jpg', size: 3, digest: 'a', content_type: 'image/jpeg' },
       { name: 'style.css', size: 4, digest: 'b', content_type: 'text/css' },
+      { name: 'fluid.js', size: 6, digest: 'c', content_type: 'text/javascript' },
+      { name: 'module.mjs', size: 6, digest: 'd', content_type: 'text/javascript' },
     ]
     const html = '<!doctype html><title>Uploaded</title><link rel="stylesheet" href="./style.css">'
     vi.mocked(homepageAPI.save).mockResolvedValue({ ...custom, html, entry_file: 'index.html', assets, revision: 4 })
@@ -101,7 +141,8 @@ describe('Homepage file upload', () => {
     await flushPromises()
 
     await chooseFiles(wrapper, new File(['img'], '背景 图.jpg'), new File([html], 'INDEX.HTML'),
-      new File(['body'], 'style.css'), new File([custom.html], 'home.html'))
+      new File(['body'], 'style.css'), new File(['script'], 'fluid.js'),
+      new File(['module'], 'module.mjs'), new File([custom.html], 'home.html'))
     expect(wrapper.text()).toContain('背景 图.jpg')
     expect(wrapper.text()).toContain('style.css')
     expect(homepageAPI.save).not.toHaveBeenCalled()
@@ -113,7 +154,10 @@ describe('Homepage file upload', () => {
     await vi.waitFor(() => expect(homepageAPI.save).toHaveBeenCalledWith(expect.objectContaining({
       html,
       entry_file: 'index.html',
-      assets: expect.arrayContaining([{ name: '背景 图.jpg', data: 'aW1n' }, { name: 'style.css', data: 'Ym9keQ==' }]),
+      assets: expect.arrayContaining([
+        { name: '背景 图.jpg', data: 'aW1n' }, { name: 'style.css', data: 'Ym9keQ==' },
+        { name: 'fluid.js', data: 'c2NyaXB0' }, { name: 'module.mjs', data: 'bW9kdWxl' },
+      ]),
     }), 3))
     await flushPromises()
     expect(wrapper.text()).not.toContain('homepage.assets.pending')
@@ -139,6 +183,61 @@ describe('Homepage file upload', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('index.html')
     expect(wrapper.text()).toContain('homepage.assets.pending')
+    wrapper.unmount()
+  })
+
+  it('stages a dropped ZIP and saves only the new archive files', async () => {
+    const original = { ...custom, assets: [{ name: 'old.css', size: 3, digest: 'a', content_type: 'text/css' }] }
+    const archive = { entry_file: 'index.html', html: '<!doctype html><title>ZIP</title>', assets: [{ name: 'new.js', data: 'dm9pZCAw' }] }
+    vi.mocked(homepageAPI.get).mockResolvedValue(original)
+    vi.mocked(homepageAPI.readArchive).mockResolvedValue(archive)
+    vi.mocked(homepageAPI.save).mockResolvedValue({ ...custom, revision: 4 })
+    const wrapper = mount(HomepageView)
+    await flushPromises()
+    await wrapper.get('[aria-haspopup=dialog]').trigger('click')
+    const zip = new File(['zip data'], 'homepage.zip')
+    await wrapper.get('[role=dialog] .border-dashed').trigger('drop', { dataTransfer: { files: [zip] } })
+    await flushPromises()
+    expect(homepageAPI.readArchive).toHaveBeenCalledWith(zip, expect.any(AbortSignal))
+    expect(wrapper.find('[role=dialog]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('homepage.assets.replacePending')
+    expect(wrapper.text()).not.toContain('old.css')
+    expect(homepageAPI.save).not.toHaveBeenCalled()
+
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(homepageAPI.save).toHaveBeenCalledWith(expect.objectContaining(archive), 3))
+    wrapper.unmount()
+  })
+
+  it('can undo a ZIP replacement and saves an explicit empty list for an HTML-only ZIP', async () => {
+    const original = { ...custom, assets: [{ name: 'old.css', size: 3, digest: 'a', content_type: 'text/css' }] }
+    const archive = { entry_file: 'index.html', html: '<!doctype html><title>ZIP</title>', assets: [] }
+    vi.mocked(homepageAPI.get).mockResolvedValue(original)
+    vi.mocked(homepageAPI.readArchive).mockResolvedValue(archive)
+    vi.mocked(homepageAPI.save).mockResolvedValue({ ...custom, revision: 4 })
+    const wrapper = mount(HomepageView)
+    await flushPromises()
+    await chooseFiles(wrapper, new File(['zip data'], 'homepage.zip'))
+    await wrapper.findAll('button').find(button => button.text() === 'homepage.assets.undoReplace')!.trigger('click')
+    expect(wrapper.text()).toContain('old.css')
+    expect(wrapper.get('button[type=submit]').attributes()).toHaveProperty('disabled')
+
+    await chooseFiles(wrapper, new File(['zip data'], 'homepage.zip'))
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(homepageAPI.save).toHaveBeenCalledWith(expect.objectContaining(archive), 3))
+    wrapper.unmount()
+  })
+
+  it('shows ZIP validation errors without changing the current file list', async () => {
+    vi.mocked(homepageAPI.get).mockResolvedValue({ ...custom, entry_file: 'home.html' })
+    vi.mocked(homepageAPI.readArchive).mockRejectedValue({ reason: 'HOMEPAGE_ARCHIVE_INVALID' })
+    const wrapper = mount(HomepageView)
+    await flushPromises()
+    await chooseFiles(wrapper, new File(['bad data'], 'bad.zip'))
+    expect(wrapper.get('[role=dialog] [role=alert]').text()).toBe('homepage.errors.HOMEPAGE_ARCHIVE_INVALID')
+    expect(wrapper.text()).toContain('home.html')
+    expect(wrapper.get('button[type=submit]').attributes()).toHaveProperty('disabled')
+    expect(homepageAPI.save).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })

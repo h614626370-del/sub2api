@@ -248,6 +248,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyInstallersEnabled,
 		SettingKeyLotteryEnabled,
 		SettingKeyAffiliateEnabled,
+		SettingKeyAgentResellerEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
 		SettingKeyUsageShowLongContextBadge,
@@ -398,7 +399,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		InstallersEnabled:       settings[SettingKeyInstallersEnabled] == "true",
 		LotteryEnabled:          settings[SettingKeyLotteryEnabled] == "true",
 
-		AffiliateEnabled: settings[SettingKeyAffiliateEnabled] == "true",
+		AffiliateEnabled:     settings[SettingKeyAffiliateEnabled] == "true",
+		AgentResellerEnabled: settings[SettingKeyAgentResellerEnabled] == "true",
 
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
@@ -745,6 +747,7 @@ type PublicSettingsInjectionPayload struct {
 	InstallersEnabled                     bool `json:"installers_enabled"`
 	LotteryEnabled                        bool `json:"lottery_enabled"`
 	AffiliateEnabled                      bool `json:"affiliate_enabled"`
+	AgentResellerEnabled                  bool `json:"agent_reseller_enabled"`
 	RiskControlEnabled                    bool `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests            bool `json:"allow_user_view_error_requests"`
 	UsageShowLongContextBadge             bool `json:"usage_show_long_context_badge"`
@@ -849,6 +852,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		InstallersEnabled:                     settings.InstallersEnabled,
 		LotteryEnabled:                        settings.LotteryEnabled,
 		AffiliateEnabled:                      settings.AffiliateEnabled,
+		AgentResellerEnabled:                  settings.AgentResellerEnabled,
 		RiskControlEnabled:                    settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:            settings.AllowUserViewErrorRequests,
 		UsageShowLongContextBadge:             settings.UsageShowLongContextBadge,

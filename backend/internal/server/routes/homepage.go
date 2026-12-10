@@ -3,10 +3,9 @@ package routes
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/xml"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -15,8 +14,6 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 )
-
-const homepageCSP = "default-src 'none'; script-src 'none'; style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data:; font-src 'self' https: data:; media-src 'self' https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox"
 
 const homepageSessionMarker = `<meta name="sub2api-redirect-signed-in" content="true">`
 const homepageAssetPrefix = "/homepage-assets/"
@@ -31,12 +28,6 @@ const homepageSessionScript = `(() => {
     // The public homepage remains available if storage is disabled.
   }
 })();`
-
-var homepageSessionCSP = func() string {
-	hash := sha256.Sum256([]byte(homepageSessionScript))
-	policy := strings.Replace(homepageCSP, "script-src 'none'", "script-src 'sha256-"+base64.StdEncoding.EncodeToString(hash[:])+"'", 1)
-	return policy + " allow-scripts"
-}()
 
 type homepageSiteReader interface {
 	PublicHomepage(context.Context) (service.HomepageConfig, bool, error)
@@ -85,12 +76,13 @@ func HomepageDocuments(reader homepageSiteReader, embeddedFileExists func(string
 		switch path {
 		case "/":
 			if active {
-				body, policy := cfg.HTML, homepageCSP
+				body := cfg.HTML
 				if c.Query("landing") != "1" && strings.Contains(body, homepageSessionMarker) {
 					body = strings.Replace(body, homepageSessionMarker, "<script>"+homepageSessionScript+"</script>", 1)
-					policy = homepageSessionCSP
 				}
-				c.Header("Content-Security-Policy", policy)
+				// Administrator-published HTML controls its own document policy.
+				c.Header("Content-Security-Policy", "")
+				c.Header("X-Frame-Options", "")
 				homepageDocument(c, "text/html; charset=utf-8", []byte(body))
 			}
 		case "/home", "/home/":
@@ -158,7 +150,8 @@ func serveHomepageAsset(c *gin.Context, reader homepageSiteReader, name string, 
 		return
 	}
 	c.Header("Content-Type", asset.ContentType)
-	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	c.Header("Content-Security-Policy", "")
+	c.Header("X-Frame-Options", "")
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Cache-Control", "public, no-cache")
 	c.Header("ETag", `"`+asset.Digest+`"`)
@@ -187,6 +180,24 @@ func registerHomepageAdminRoutes(admin *gin.RouterGroup, settings *service.Setti
 		state, err := settings.GetHomepage(c.Request.Context())
 		if !response.ErrorFrom(c, err) {
 			response.Success(c, state)
+		}
+	})
+	group.POST("/archive", func(c *gin.Context) {
+		body := http.MaxBytesReader(c.Writer, c.Request.Body, service.MaxHomepageArchiveBytes)
+		defer body.Close()
+		data, err := io.ReadAll(body)
+		if err != nil {
+			var limit *http.MaxBytesError
+			if errors.As(err, &limit) {
+				response.ErrorFrom(c, service.ErrHomepageArchiveTooLarge)
+			} else {
+				response.BadRequest(c, "could not read homepage ZIP")
+			}
+			return
+		}
+		archive, err := service.ParseHomepageArchive(data)
+		if !response.ErrorFrom(c, err) {
+			response.Success(c, archive)
 		}
 	})
 	group.PUT("", func(c *gin.Context) {

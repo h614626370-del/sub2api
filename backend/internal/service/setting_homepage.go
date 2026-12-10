@@ -205,7 +205,7 @@ func validateHomepage(cfg *HomepageConfig) error {
 	}
 	complete, _ := inspectHomepage(*cfg)
 	if !complete {
-		return infraerrors.BadRequest("HOMEPAGE_INVALID_DOCUMENT", "include an HTML doctype and omit meta refresh")
+		return infraerrors.BadRequest("HOMEPAGE_INVALID_DOCUMENT", "include an HTML doctype")
 	}
 	return nil
 }
@@ -219,17 +219,11 @@ func inspectHomepage(cfg HomepageConfig) (bool, []string) {
 	if err != nil {
 		return false, warnings
 	}
-	doctype, safe, script := false, true, false
+	doctype := false
 	for node := range doc.Descendants() {
 		switch {
 		case node.Type == html.DoctypeNode && node.Data == "html":
 			doctype = true
-		case node.Type != html.ElementNode:
-			continue
-		case node.Data == "meta" && strings.EqualFold(strings.TrimSpace(homepageAttr(node, "http-equiv")), "refresh"):
-			safe = false
-		case node.Data == "script" && !strings.EqualFold(strings.TrimSpace(homepageAttr(node, "type")), "application/ld+json"):
-			script = true
 		}
 	}
 	hasTitle, hasDescription := false, false
@@ -276,10 +270,7 @@ func inspectHomepage(cfg HomepageConfig) (bool, []string) {
 	case cfg.PublicOrigin != "" && canonicals[0] != cfg.PublicOrigin+"/" && canonicals[0] != cfg.PublicOrigin:
 		warnings = append(warnings, "canonical_mismatch")
 	}
-	if script {
-		warnings = append(warnings, "scripts_blocked")
-	}
-	return doctype && safe, warnings
+	return doctype, warnings
 }
 
 func homepageAttr(n *html.Node, name string) string {

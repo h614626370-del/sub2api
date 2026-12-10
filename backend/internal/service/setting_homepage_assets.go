@@ -50,7 +50,7 @@ func ValidHomepageAssetName(name string) bool {
 		return false
 	}
 	switch strings.ToLower(path.Ext(name)) {
-	case ".jpg", ".jpeg", ".png", ".webp", ".gif", ".css", ".woff2":
+	case ".jpg", ".jpeg", ".png", ".webp", ".gif", ".css", ".js", ".mjs", ".woff2":
 		return true
 	default:
 		return false
@@ -129,6 +129,10 @@ func homepageAssetContentType(name string, data []byte) string {
 	case ".css":
 		if utf8.Valid(data) && !slices.Contains(data, 0) {
 			return "text/css; charset=utf-8"
+		}
+	case ".js", ".mjs":
+		if utf8.Valid(data) && !slices.Contains(data, 0) {
+			return "text/javascript; charset=utf-8"
 		}
 	case ".woff2":
 		if len(data) >= 48 && string(data[:4]) == "wOF2" {
