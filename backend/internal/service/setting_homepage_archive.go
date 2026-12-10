@@ -121,7 +121,7 @@ func readHomepageArchiveEntry(entry *zip.File, limit int, tooLarge error) ([]byt
 	if err != nil {
 		return nil, errHomepageArchiveInvalid
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 	data, err := io.ReadAll(io.LimitReader(reader, int64(limit)+1))
 	if err != nil {
 		return nil, errHomepageArchiveInvalid

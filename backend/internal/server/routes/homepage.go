@@ -184,7 +184,7 @@ func registerHomepageAdminRoutes(admin *gin.RouterGroup, settings *service.Setti
 	})
 	group.POST("/archive", func(c *gin.Context) {
 		body := http.MaxBytesReader(c.Writer, c.Request.Body, service.MaxHomepageArchiveBytes)
-		defer body.Close()
+		defer func() { _ = body.Close() }()
 		data, err := io.ReadAll(body)
 		if err != nil {
 			var limit *http.MaxBytesError

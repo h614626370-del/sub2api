@@ -828,6 +828,7 @@ GET	/api/v1/plugin-ui/:token/*path	capability	handler	none	false	false	-
 # Custom management routes.
 GET	/api/v1/admin/homepage	read	admin	none	false	true	-
 PUT	/api/v1/admin/homepage	write	admin	none	false	true	-
+POST	/api/v1/admin/homepage/archive	write	admin	none	false	true	-
 POST	/api/v1/admin/homepage/restore	write	admin	none	false	true	-
 GET	/api/v1/admin/installers	read	admin	none	false	true	-
 PUT	/api/v1/admin/installers	write	admin	none	false	true	-
