@@ -3,6 +3,11 @@ import tutorials from './tutorials'
 import homepage from './homepage'
 import subscriptionConversion from './subscriptionConversion'
 import imageMaster from './imageMaster'
+import subsiteAdmin from './subsiteAdmin'
+import companySites from './companySites'
+import teams from './teams'
+import loadBalancer from './loadBalancer'
+import videoTasks from './videoTasks'
 import connectHub from './connectHub'
 import billing from './billing'
 import imageUsage from './imageUsage'
@@ -65,6 +70,10 @@ export default {
   homepage,
   subscriptionConversion,
   imageMaster,
+ subsiteAdmin,companySites,
+ teams,
+  loadBalancer,
+  videoTasks,
   connectHub,
   billing,
   errorInsights,

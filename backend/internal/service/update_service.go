@@ -72,7 +72,55 @@ type UpdateService struct {
 	currentVersion  string
 	buildType       string // "source" for manual builds, "release" for CI builds
 	installMu       sync.Mutex
+	stateMu         sync.RWMutex // Never held during release lookup, download or installation.
+	operation       string
+	inProgress      bool
 	restartRequired bool
+}
+
+// UpdateStatus is process-local installation state, independent of release caches.
+type UpdateStatus struct {
+	Version         string `json:"version"`
+	Operation       string `json:"operation"`
+	InProgress      bool   `json:"in_progress"`
+	RestartRequired bool   `json:"restart_required"`
+}
+
+func (s *UpdateService) GetUpdateStatus() UpdateStatus {
+	s.stateMu.RLock()
+	defer s.stateMu.RUnlock()
+	return UpdateStatus{
+		Version:         s.currentVersion,
+		Operation:       s.operation,
+		InProgress:      s.inProgress,
+		RestartRequired: s.restartRequired,
+	}
+}
+
+func (s *UpdateService) beginOperation(operation string) error {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	if s.restartRequired {
+		return ErrSystemRestartRequired
+	}
+	if s.inProgress {
+		return ErrSystemOperationBusy
+	}
+	s.operation = operation
+	s.inProgress = true
+	return nil
+}
+
+func (s *UpdateService) finishOperation() {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	s.inProgress = false
+}
+
+func (s *UpdateService) requireRestart() {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	s.restartRequired = true
 }
 
 // NewUpdateService creates a new UpdateService
@@ -193,9 +241,10 @@ func (s *UpdateService) performVerifiedUpdate(ctx context.Context) error {
 }
 
 func (s *UpdateService) performUpdate(ctx context.Context, requireChecksum bool) error {
-	if err := s.checkRestartRequired(); err != nil {
+	if err := s.beginOperation("update"); err != nil {
 		return err
 	}
+	defer s.finishOperation()
 
 	info, err := s.CheckUpdate(ctx, true)
 	if err != nil {
@@ -226,8 +275,8 @@ func (s *UpdateService) checkRestartRequired() error {
 }
 
 func (s *UpdateService) isRestartRequired() bool {
-	s.installMu.Lock()
-	defer s.installMu.Unlock()
+	s.stateMu.RLock()
+	defer s.stateMu.RUnlock()
 	return s.restartRequired
 }
 
@@ -237,8 +286,8 @@ func (s *UpdateService) isRestartRequired() bool {
 func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []Asset, requiredArchive string) error {
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
-	if s.restartRequired {
-		return ErrSystemRestartRequired
+	if err := s.checkRestartRequired(); err != nil {
+		return err
 	}
 
 	// Find matching archive and checksum for current platform
@@ -346,16 +395,20 @@ func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []
 	// Success - backup file is kept for rollback capability
 	// It will be cleaned up on next successful update
 	// On Linux, os.Executable now points at the renamed backup until restart.
-	s.restartRequired = true
+	s.requireRestart()
 	return nil
 }
 
 // Rollback restores the previous version
 func (s *UpdateService) Rollback() error {
+	if err := s.beginOperation("rollback"); err != nil {
+		return err
+	}
+	defer s.finishOperation()
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
-	if s.restartRequired {
-		return ErrSystemRestartRequired
+	if err := s.checkRestartRequired(); err != nil {
+		return err
 	}
 
 	exePath, err := os.Executable()
@@ -377,7 +430,7 @@ func (s *UpdateService) Rollback() error {
 		return fmt.Errorf("rollback failed: %w", err)
 	}
 
-	s.restartRequired = true
+	s.requireRestart()
 	return nil
 }
 
@@ -405,9 +458,10 @@ func (s *UpdateService) ListRollbackVersions(ctx context.Context) ([]RollbackVer
 // The target must be one of the versions returned by ListRollbackVersions;
 // anything else (including the current version) is rejected.
 func (s *UpdateService) RollbackToVersion(ctx context.Context, version string) error {
-	if err := s.checkRestartRequired(); err != nil {
+	if err := s.beginOperation("rollback"); err != nil {
 		return err
 	}
+	defer s.finishOperation()
 
 	target := strings.TrimPrefix(strings.TrimSpace(version), "v")
 	if target == "" {

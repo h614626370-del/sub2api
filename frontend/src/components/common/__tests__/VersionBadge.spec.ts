@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { reactive } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
 import VersionBadge from '../VersionBadge.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ vi.mock('@/stores', () => ({
 }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('@/api/admin/system', () => ({
+  getVersion: async () => ({ version: mocks.app.currentVersion, restart_required: mocks.app.restartRequired, in_progress: false }),
   performUpdate: mocks.update,
   getRollbackVersions: mocks.versions,
   rollback: mocks.rollback,
@@ -34,6 +36,8 @@ describe('VersionBadge dual repositories', () => {
   let wrapper: VueWrapper | undefined
   beforeEach(() => {
     vi.resetAllMocks()
+    sessionStorage.clear()
+    setActivePinia(createPinia())
     mocks.auth.isAdmin = true
     mocks.app = reactive({
       currentVersion: '2.10.0', latestVersion: '2.10.0.1', hasUpdate: true,
@@ -200,6 +204,7 @@ describe('VersionBadge dual repositories', () => {
   it('shows the restart action when an update is rejected because restart is pending', async () => {
     mocks.update.mockRejectedValue({
       response: {
+        status: 409,
         data: {
           reason: 'SYSTEM_RESTART_REQUIRED',
           message: 'restart the service before another update or rollback'
@@ -225,10 +230,12 @@ describe('VersionBadge dual repositories', () => {
   })
 
   it('surfaces install failure and permits retry', async () => {
-    mocks.update.mockRejectedValue(new Error('download unavailable'))
+    mocks.update.mockRejectedValue({ status: 500, code: 500, message: 'download unavailable' })
     await open()
     await click('install-custom-update')
     expect(element('version-custom').textContent).toContain('download unavailable')
+    element('version-custom').querySelector<HTMLButtonElement>('button')!.click()
+    await flushPromises()
     expect((element('install-custom-update') as HTMLButtonElement).disabled).toBe(false)
   })
 
