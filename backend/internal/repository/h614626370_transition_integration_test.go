@@ -106,6 +106,12 @@ func TestH614626370TransitionUpgrade(t *testing.T) {
 
 			require.NoError(t, ApplyMigrations(ctx, db))
 			require.Equal(t, before, transitionBusinessSnapshot(t, db), "business data changed")
+			var assignedUsers, assignedKeys int
+			require.NoError(t, db.QueryRowContext(ctx,
+				`SELECT (SELECT count(*) FROM users WHERE subsite_id IS NOT NULL),
+				        (SELECT count(*) FROM api_keys WHERE team_id IS NOT NULL)`).Scan(&assignedUsers, &assignedKeys))
+			require.Zero(t, assignedUsers, "historical users must not be assigned to a subsite")
+			require.Zero(t, assignedKeys, "historical API keys must not be assigned to a team")
 			var claimedDomesticRoutes int
 			require.NoError(t, db.QueryRowContext(ctx,
 				`SELECT count(*) FROM accounts WHERE domestic_route_probe_at IS NOT NULL`).Scan(&claimedDomesticRoutes))
@@ -239,9 +245,9 @@ func TestH614626370TransitionUpgrade(t *testing.T) {
 func transitionBusinessSnapshot(t *testing.T, db *sql.DB) map[string]string {
 	t.Helper()
 	queries := map[string]string{
-		"users":         `SELECT COALESCE(jsonb_agg(to_jsonb(t)-'observer_group_ids'-'moderation_status_revision' ORDER BY id), '[]')::text FROM users t`,
+		"users":         `SELECT COALESCE(jsonb_agg(to_jsonb(t)-'observer_group_ids'-'moderation_status_revision'-'subsite_id' ORDER BY id), '[]')::text FROM users t`,
 		"groups":        `SELECT COALESCE(jsonb_agg(to_jsonb(t)-'stream_only'-'i18n'-'codex_cli_only'-'block_subagents'-'image_count_billing'-'free_openai_ultrafast'-'force_openai_ultrafast'-'force_openai_fast_oauth_only'-'force_openai_ultrafast_oauth_only' ORDER BY id), '[]')::text FROM groups t`,
-		"api_keys":      `SELECT COALESCE(jsonb_agg(to_jsonb(t)-'concurrency_limit'-'model_mapping'-'reasoning_effort'-'allow_long_context'-'context_token_limit' ORDER BY id), '[]')::text FROM api_keys t`,
+		"api_keys":      `SELECT COALESCE(jsonb_agg(to_jsonb(t)-'concurrency_limit'-'model_mapping'-'reasoning_effort'-'allow_long_context'-'context_token_limit'-'team_id' ORDER BY id), '[]')::text FROM api_keys t`,
 		"subscriptions": `SELECT COALESCE(jsonb_agg(to_jsonb(t)-'conversion_used_usd'-'conversion_usage_complete' ORDER BY id), '[]')::text FROM user_subscriptions t`,
 		"orders":        `SELECT COALESCE(jsonb_agg(to_jsonb(t)-'bonus_amount'-'subscription_renewal_mode' ORDER BY id), '[]')::text FROM payment_orders t`,
 		"usage":         `SELECT COALESCE(jsonb_agg(to_jsonb(t)-'queue_wait_ms'-'queue_timing'-'platform'-'customer_cost_details'-'cache_creation_30m_tokens'-'cache_creation_12h_tokens'-'procurement_cost_snapshot'-'sla_excluded' ORDER BY id), '[]')::text FROM usage_logs t`,
