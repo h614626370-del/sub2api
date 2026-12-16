@@ -36,6 +36,15 @@ func nextWithAPIKeyAdmissionOwner(c *gin.Context, apiKeyService *service.APIKeyS
 			lookup = apiKeyService.GetByKeyUncached
 		}
 	}
+	if _, ok := c.Get("oauth.principal"); ok {
+		lookup = func(ctx context.Context, token string) (*service.APIKey, error) {
+			p, err := apiKeyService.AppOAuth.Authenticate(ctx, token)
+			if err != nil || !p.Has("inference:invoke") {
+				return nil, service.ErrAPIKeyNotFound
+			}
+			return p.Key, nil
+		}
+	}
 	if apiKeyService != nil && lookup != nil && len(key.ConfiguredGroupIDs()) > 1 && key.GroupID != nil {
 		baseLookup, groupID := lookup, *key.GroupID
 		lookup = func(ctx context.Context, credential string) (*service.APIKey, error) {
@@ -193,6 +202,7 @@ type apiKeyQueueInitialIdentity struct {
 	contextTokenLimit  int
 	allowLongContext   bool
 	primaryOnlyGroupID int64
+	allowedAccountIDs  []int64
 }
 
 func captureAPIKeyQueueIdentity(initial *service.APIKey) apiKeyQueueInitialIdentity {
@@ -202,6 +212,7 @@ func captureAPIKeyQueueIdentity(initial *service.APIKey) apiKeyQueueInitialIdent
 	}
 	identity.keyID = initial.ID
 	identity.primaryOnlyGroupID = initial.PrimaryOnlyGroupID()
+	identity.allowedAccountIDs = slices.Clone(initial.AllowedAccountIDs)
 	identity.userID = initial.UserID
 	identity.modelMapping = maps.Clone(initial.ModelMapping)
 	identity.forcedReasoning = initial.ReasoningEffort
@@ -231,7 +242,7 @@ func apiKeyQueueCoreIdentityChanged(initial apiKeyQueueInitialIdentity, latest *
 	if latest == nil {
 		return true
 	}
-	if initial.primaryOnlyGroupID != latest.PrimaryOnlyGroupID() {
+	if initial.primaryOnlyGroupID != latest.PrimaryOnlyGroupID() || !slices.Equal(initial.allowedAccountIDs, latest.AllowedAccountIDs) {
 		return true
 	}
 	// A queued request or persistent socket has already resolved its route

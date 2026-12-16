@@ -114,6 +114,13 @@ type OpenAIEndpointCapability string
 
 const openAILongContextBillingEnabledKey = "openai_long_context_billing_enabled"
 
+// OpenAIIgnoreDefaultServiceTierDowngradeExtraKey opts an OpenAI API-key account
+// into treating terminal "default" response service_tier echoes as
+// non-authoritative (matching the private ChatGPT/Codex OAuth backend contract).
+// Intended for API-key accounts backed by Codex relays or third-party Codex
+// upstreams so Fast/Ultrafast requests are not downgraded to Standard billing.
+const OpenAIIgnoreDefaultServiceTierDowngradeExtraKey = "openai_ignore_default_service_tier_downgrade"
+
 const (
 	OpenAIEndpointCapabilityChatCompletions OpenAIEndpointCapability = "chat_completions"
 	OpenAIEndpointCapabilityEmbeddings      OpenAIEndpointCapability = "embeddings"
@@ -1816,6 +1823,41 @@ func (a *Account) IsOpenAILongContextBillingEnabled() bool {
 	return ok && enabled
 }
 
+// IsOpenAIIgnoreDefaultServiceTierDowngradeEnabled reports whether an OpenAI
+// API-key account explicitly ignores terminal "default" response service_tier
+// downgrades during billing.
+func (a *Account) IsOpenAIIgnoreDefaultServiceTierDowngradeEnabled() bool {
+	if a == nil || !a.IsOpenAIApiKey() || a.Extra == nil {
+		return false
+	}
+	enabled, ok := a.Extra[OpenAIIgnoreDefaultServiceTierDowngradeExtraKey].(bool)
+	if !ok || !enabled {
+		return false
+	}
+	return isCustomOpenAITierEndpoint(a.GetOpenAIBaseURL())
+}
+
+func isCustomOpenAITierEndpoint(baseURL string) bool {
+	endpoint, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil || (endpoint.Scheme != "https" && endpoint.Scheme != "http") {
+		return false
+	}
+	host := strings.TrimSuffix(endpoint.Hostname(), ".")
+	return host != "" && !strings.EqualFold(host, "api.openai.com")
+}
+
+// IgnoresOpenAIDefaultServiceTierDowngrade reports whether terminal "default"
+// response service_tier values from this account's upstream are non-authoritative
+// for billing. ChatGPT/Codex OAuth-like credentials always use the private Codex
+// contract; OpenAI API-key credentials opt in explicitly when backed by a Codex
+// relay or third-party Codex upstream.
+func (a *Account) IgnoresOpenAIDefaultServiceTierDowngrade() bool {
+	if a == nil {
+		return false
+	}
+	return a.IsOpenAIOAuthLike() || a.IsOpenAIIgnoreDefaultServiceTierDowngradeEnabled()
+}
+
 func (a *Account) IsAnthropic() bool {
 	return a.Platform == PlatformAnthropic
 }
@@ -2366,6 +2408,8 @@ func (a *Account) SupportsOpenAIEndpointCapability(capability OpenAIEndpointCapa
 			return false
 		}
 		capability = OpenAIEndpointCapabilityChatCompletions
+	case OpenAIEndpointCapabilityFiles:
+		return a.supportsOpenAIFiles()
 	case OpenAIEndpointCapabilityDeepseekTools:
 		// 支持状态由 accounts.extra 的探测标记 / 强制覆盖决定，未探测时按
 		// base_url host 兜底（官方支持、第三方默认不支持）。

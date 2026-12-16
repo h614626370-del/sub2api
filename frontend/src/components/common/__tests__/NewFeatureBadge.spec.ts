@@ -43,6 +43,7 @@ describe('NewFeatureBadge', () => {
     ['proxyExitObservation', NEW_FEATURE_NOTICES.proxyExitObservation],
     ['usageUsernameColumn', NEW_FEATURE_NOTICES.usageUsernameColumn],
     ['managementMCP', NEW_FEATURE_NOTICES.managementMCP],
+    ['OAuth applications', NEW_FEATURE_NOTICES.oauthApplications],
     ['imageSafetyRecords', NEW_FEATURE_NOTICES.imageSafetyRecords],
     ['API key multi-group site policy', NEW_FEATURE_NOTICES.apiKeyMultiGroupPolicy],
     ['CLI installers', NEW_FEATURE_NOTICES.cliInstallers],

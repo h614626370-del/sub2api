@@ -151,7 +151,15 @@ func selectAPIKeyRequestGroup(c *gin.Context, keys *service.APIKeyService, subsc
 		return nil, infraerrors.ServiceUnavailable("security_penalty_unavailable", "请求权限检查暂时不可用")
 	}
 	canRecoverBalance := false
-	if checkBilling && key.User != nil && groupBalanceNeedsRecovery(key.User.Balance, cfg) {
+	var needsRecovery bool
+	if checkBilling && key.User != nil {
+		balance, readErr := keys.GroupSelectionBalance(c.Request.Context(), key)
+		if readErr != nil {
+			return nil, infraerrors.ServiceUnavailable("BILLING_SERVICE_ERROR", "Balance unavailable")
+		}
+		needsRecovery = groupBalanceNeedsRecovery(balance, cfg)
+	}
+	if needsRecovery {
 		canRecoverBalance, err = keys.CanRecoverAutoCreditAdmission(c.Request.Context(), key)
 		if err != nil {
 			return nil, infraerrors.ServiceUnavailable("AUTO_CREDIT_UNAVAILABLE", "Credit authorization unavailable")
@@ -209,13 +217,16 @@ func selectAPIKeyRequestGroup(c *gin.Context, keys *service.APIKeyService, subsc
 		}
 		// Report balance only after this group passes every request policy.
 		// A forbidden model/client must not become a misleading top-up prompt.
-		if checkBilling && !group.IsSubscriptionType() && groupBalanceNeedsRecovery(candidate.User.Balance, cfg) && !canRecoverBalance {
+		if checkBilling && !group.IsSubscriptionType() && needsRecovery && !canRecoverBalance {
 			balanceDenied = true
 			return false
 		}
 		return true
 	}
 	ctx := context.WithValue(c.Request.Context(), ctxkey.UserID, key.UserID)
+	if toolsRoute && strings.HasPrefix(c.FullPath(), "/v1/files") && !service.IsDeepseekFilesAnthropicRequest(c) {
+		ctx = service.WithOpenAIFileProbe(ctx)
+	}
 	if toolsRoute && (c.FullPath() == "/v1/files/:file_id" || c.FullPath() == "/v1/files/:file_id/content") {
 		ctx = service.WithDeepseekGroupFile(ctx, c.Param("file_id"))
 	}
