@@ -13,7 +13,7 @@ import (
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
-const PelicanQuestionBankVersion = "svg-motion-v1"
+const PelicanQuestionBankVersion = "svg-motion-v2"
 const PelicanPromptModeRandom = "random"
 
 // PelicanQuestion is immutable evidence copied into each result, including the
@@ -33,13 +33,19 @@ type pelicanQuestionTask struct {
 	criteria []string
 }
 
-// Each task has two wheels, one articulated character, coordinated cyclic
-// motion and a moving background. Review each task against its own rubric.
+// Each task pairs a cyclic character animation with its own visual rubric.
 var pelicanQuestionBank = []pelicanQuestionTask{
 	{"pelican-bicycle", "鹈鹕骑自行车：画出长喙和喉囊、双轮车架、脚踏与腿部联动，背景路标向后移动。", []string{"长喙与喉囊清晰可辨", "两轮、车架及脚踏结构完整", "车轮转动与双腿踩踏连续协调", "路标向后移动，角色保持在画面内"}},
 	{"penguin-bicycle", "企鹅骑自行车：画出黑白身体和短喙、双轮车架、脚踏与双脚联动，背景冰块向后移动。", []string{"黑白身体与短喙清晰可辨", "两轮、车架及脚踏结构完整", "车轮转动与双脚踩踏连续协调", "冰块向后移动，角色保持在画面内"}},
 	{"rabbit-scooter", "兔子骑双轮滑板车：画出长耳、踏板和车把，一脚站立、另一脚蹬地后收回，背景草丛向后移动。", []string{"长耳与兔子轮廓清晰可辨", "两轮、踏板及车把结构完整", "车轮转动与单腿蹬地收回连续协调", "草丛向后移动，角色保持在画面内"}},
 	{"otter-scooter", "水獭骑双轮滑板车：画出圆耳和长尾、踏板和车把，一脚站立、另一脚蹬地后收回，背景石块向后移动。", []string{"圆耳与长尾清晰可辨", "两轮、踏板及车把结构完整", "车轮转动与单腿蹬地收回连续协调", "石块向后移动，角色保持在画面内"}},
+	{"crocodile-bicycle", "鳄鱼骑自行车：画出长吻、尖牙和带背鳞的长尾，双腿交替踩踏带动车轮，嘴巴一张一合，尾尖拖地扫起小片尘土。", []string{"长吻、尖牙和背鳞清晰可辨", "双轮车架和脚踏结构完整", "双腿随脚踏转动，车轮同步前进", "嘴巴开合，尾尖扫地处扬起尘土"}},
+	{"elephant-unicycle", "大象骑独轮车：大耳朵的大象坐在迷你独轮车上，双脚交替踩动车轴两侧的踏板，身体左右摇晃，长鼻子向相反方向摆动保持平衡。", []string{"大耳朵和长鼻子清晰可辨", "庞大身体下只有一个小车轮", "双脚贴合踏板并随车轮转动", "鼻子与身体左右反向摆动"}},
+	{"trex-bicycle", "霸王龙骑自行车：画出大脑袋、短前爪和粗壮后腿，后腿蹬动车轮，两只小短爪反复伸向车把却总差一点，长尾上下摆动保持平衡。", []string{"大头、短前爪与粗壮后腿比例鲜明", "双轮车架和车把清晰可见", "后腿踩踏与车轮旋转协调", "前爪伸向车把仍留有间隙，长尾随之摆动"}},
+	{"ostrich-skateboard", "鸵鸟滑滑板：画出长脖子、蓬松尾羽和两条细长腿，一脚稳踩滑板，另一脚向后蹬地再收回，滑行时脖子前后弹动，路面标线向后掠过。", []string{"长颈、长腿与尾羽清晰可辨", "滑板有板面和滚动的小轮", "支撑脚留在板上，另一脚蹬地后收回", "脖子前后弹动，路面标线向后移动"}},
+	{"corgi-hurdles", "柯基狗跨栏：黄白相间的柯基竖着大耳朵，四条短腿飞快奔跑，遇到矮栏时后腿蹬地起跳，圆肚皮刚好擦过横杆上方，前爪先落地再继续跑。", []string{"竖耳、短腿和黄白毛色清晰可辨", "矮栏迎面移来，起跳时机与栏位吻合", "后腿蹬地，腹部贴近横杆但不穿过", "前爪先着地并自然衔接下一轮奔跑"}},
+	{"flamingo-stilts", "火烈鸟踩高跷：粉色火烈鸟弯着长脖子，两条细长腿各踩一根高跷，左右交替抬起迈步，每次落地都摇晃一下，张开翅膀稳住身体。", []string{"粉色羽毛、弯颈和长腿清晰可辨", "两脚分别固定在两根高跷的踏板上", "高跷交替抬起迈步，支撑端不悬空", "落地时身体摇晃，双翅展开后收拢"}},
+	{"rooster-exercise-bike", "公鸡骑健身单车：红冠公鸡在固定底座的健身单车上奋力踩踏，双爪交替带动飞轮旋转，鸡冠随着脑袋上下颠动，尾羽不时飘落一根。", []string{"红鸡冠、尖喙与弯曲尾羽清晰可辨", "单车底座固定，车身不向前移动", "双爪贴合脚踏，飞轮随踩踏旋转", "鸡冠上下颠动，脱落的尾羽缓缓飘下"}},
 }
 
 func builtinPelicanQuestionBank() *PelicanQuestionBank {

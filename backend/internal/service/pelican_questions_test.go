@@ -154,7 +154,7 @@ func TestPelicanBankEditAndManualSnapshot(t *testing.T) {
 	svc := &AccountTestService{pelicanBank: store}
 	defaults, err := svc.PelicanQuestionBank(ctx, time.Time{})
 	require.NoError(t, err)
-	require.Len(t, defaults.Questions, 4)
+	require.Len(t, defaults.Questions, 11)
 	require.Zero(t, defaults.Revision)
 	unchanged, err := svc.UpdatePelicanQuestionBank(ctx, *defaults)
 	require.NoError(t, err)
@@ -163,7 +163,7 @@ func TestPelicanBankEditAndManualSnapshot(t *testing.T) {
 	old, err := svc.NewPelicanQuestion(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "builtin:svg-motion", old.PelicanQuestion.Source)
-	require.Equal(t, "svg-motion-v1", old.PelicanQuestion.Version)
+	require.Equal(t, PelicanQuestionBankVersion, old.PelicanQuestion.Version)
 
 	// Replace the defaults with one new entry, then edit it in place.
 	created, err := svc.UpdatePelicanQuestionBank(ctx, PelicanQuestionBank{Questions: []PelicanQuestionEntry{
