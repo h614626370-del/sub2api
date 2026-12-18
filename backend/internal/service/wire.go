@@ -1073,6 +1073,7 @@ var ProviderSet = wire.NewSet(
 	NewProxyService,
 	NewLotteryService,
 	ProvideRedeemService,
+	NewCatfkService,
 	NewPromoService,
 	ProvideUsageService,
 	NewDashboardService,
@@ -1283,8 +1284,9 @@ func ProvidePaymentService(entClient *dbent.Client, registry *payment.Registry, 
 }
 
 // ProvidePaymentOrderExpiryService creates and starts PaymentOrderExpiryService.
-func ProvidePaymentOrderExpiryService(paymentSvc *PaymentService, lockCache LeaderLockCache, db *sql.DB, cfg *config.Config) *PaymentOrderExpiryService {
+func ProvidePaymentOrderExpiryService(paymentSvc *PaymentService, catfk *CatfkService, lockCache LeaderLockCache, db *sql.DB, cfg *config.Config) *PaymentOrderExpiryService {
 	svc := NewPaymentOrderExpiryService(paymentSvc, 60*time.Second)
+	svc.catfk = catfk
 	svc.SetLeaderLock(lockCache, db)
 	startBackgroundService(cfg, svc)
 	return svc
