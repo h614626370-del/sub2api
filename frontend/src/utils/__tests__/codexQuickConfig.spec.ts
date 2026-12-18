@@ -43,6 +43,10 @@ function workspace() {
   return dir
 }
 
+function normalizedWindowsPath(path: string): string {
+  return realpathSync.native(path).replaceAll('/', '\\').toLowerCase()
+}
+
 function unixRunner(options: { os?: string; dialogExit?: number; codeHome?: string } = {}) {
   const dir = workspace()
   const bin = join(dir, 'bin')
@@ -382,7 +386,7 @@ describe('codexQuickConfig', () => {
     expect(configBytes.subarray(0, 3).toString('hex')).not.toBe('efbbbf')
     const config = configBytes.toString('utf8')
     const catalogPath = JSON.parse(config.split(/\r?\n/)[0].slice('model_catalog_json = '.length))
-    expect(catalogPath).toBe(join(runner.configDir, 'codex-models.json'))
+    expect(normalizedWindowsPath(catalogPath)).toBe(normalizedWindowsPath(join(runner.configDir, 'codex-models.json')))
     expect(readFileSync(catalogPath, 'utf8')).toBe(catalog)
     expect(readdirSync(runner.configDir).sort()).toEqual(['codex-models.json', 'config.toml'])
   }, 60000)
@@ -467,7 +471,7 @@ describe('codexQuickConfig', () => {
     const backup = readdirSync(runner.configDir).find((name) => name.startsWith('codex-models.json.backup.'))
     expect(backup).toBeDefined()
     expect(readFileSync(join(runner.configDir, backup!), 'utf8')).toBe(originalCatalog)
-    expect(result.stdout).toContain(join(runner.configDir, backup!))
+    expect(result.stdout.toLowerCase()).toContain(normalizedWindowsPath(join(runner.configDir, backup!)))
     expect(readdirSync(runner.configDir).some((name) => name.includes('.tmp.'))).toBe(false)
   }, 30000)
 
