@@ -263,6 +263,33 @@ func TestSettingService_GetPublicSettings_FallsBackToConfigForWeChatOAuthCapabil
 	require.False(t, settings.WeChatOAuthMobileEnabled)
 }
 
+func TestSettingService_ShowUserIDInPublicSettingsAndInjection(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		values map[string]string
+		want   bool
+	}{
+		{name: "missing defaults to enabled", values: map[string]string{}, want: true},
+		{name: "explicitly enabled", values: map[string]string{SettingKeyShowUserID: "true"}, want: true},
+		{name: "disabled", values: map[string]string{SettingKeyShowUserID: "false"}, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := NewSettingService(&settingPublicRepoStub{values: tc.values}, &config.Config{})
+			ctx := context.Background()
+
+			settings, err := svc.GetPublicSettings(ctx)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, settings.ShowUserID)
+
+			raw, err := svc.GetPublicSettingsForInjection(ctx)
+			require.NoError(t, err)
+			public, ok := raw.(*PublicSettingsInjectionPayload)
+			require.True(t, ok)
+			require.Equal(t, tc.want, public.ShowUserID)
+		})
+	}
+}
+
 // subscription_enabled gates the user-facing "My Subscriptions" sidebar entry and
 // is opt-out: only an explicit "false" hides it.
 func TestSettingService_GetPublicSettings_SubscriptionEnabledOnlyExplicitFalseDisables(t *testing.T) {

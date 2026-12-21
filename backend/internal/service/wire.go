@@ -1179,7 +1179,7 @@ var ProviderSet = wire.NewSet(
 	ProvideIdempotencyCoordinator,
 	ProvideSystemOperationLockService,
 	ProvideIdempotencyCleanupService,
-	NewPelicanShowcaseService,
+	ProvidePelicanShowcaseService,
 	NewPelicanGroupTestService,
 	NewControlledExperimentGateway,
 	NewControlledExperimentService,

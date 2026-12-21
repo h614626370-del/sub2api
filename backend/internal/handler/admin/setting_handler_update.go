@@ -392,6 +392,7 @@ type UpdateSettingsRequest struct {
 
 	// Subscription feature switch (user-facing subscription surface; see SettingKeySubscriptionEnabled)
 	SubscriptionEnabled              *bool `json:"subscription_enabled"`
+	ShowUserID                       *bool `json:"show_user_id"`
 	APIKeyMultiGroupEnabled          *bool `json:"api_key_multi_group_enabled"`
 	APIKeyGroupQualityRoutingEnabled *bool `json:"api_key_group_quality_routing_enabled"`
 
@@ -2526,6 +2527,12 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.SubscriptionEnabled
 		}(),
+		ShowUserID: func() bool {
+			if req.ShowUserID != nil {
+				return *req.ShowUserID
+			}
+			return previousSettings.ShowUserID
+		}(),
 		ModelPlazaEnabled: func() bool {
 			if req.ModelPlazaEnabled != nil {
 				return *req.ModelPlazaEnabled
@@ -3053,6 +3060,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		PelicanShowcaseEnabled:           updatedSettings.PelicanShowcaseEnabled,
 		PelicanShowcase:                  updatedSettings.PelicanShowcase,
 		SubscriptionEnabled:              updatedSettings.SubscriptionEnabled,
+		ShowUserID:                       updatedSettings.ShowUserID,
 		APIKeyMultiGroupEnabled:          updatedSettings.APIKeyMultiGroupEnabled,
 		APIKeyGroupQualityRoutingEnabled: updatedSettings.APIKeyGroupQualityRoutingEnabled,
 

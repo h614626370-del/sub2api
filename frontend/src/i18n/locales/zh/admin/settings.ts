@@ -18,6 +18,12 @@ export default {
         payment: '支付设置',
       },
       features: {
+        showUserId: {
+          title: '用户 ID',
+          description: '管理账户菜单中的用户 ID 显示。',
+          enabled: '显示用户 ID',
+          enabledHint: '开启后，用户可在右上角账户菜单查看并复制自己的 ID。',
+        },
         apiKeyMultiGroup: {
           title: 'API Key 多分组',
           description: '默认开启。关闭后，新建和编辑 Key 只选择主分组，网关只使用主分组。已有额外绑定会保留，重新开启后恢复；历史用量不变。',

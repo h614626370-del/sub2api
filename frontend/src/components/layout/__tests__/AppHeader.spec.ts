@@ -10,6 +10,11 @@ const summary = ref<{ yesterday_site_rank?: {day:string;rank:number}; usage_disc
 vi.mock('@/composables/useCustomerSummary', () => ({ useCustomerSummary: () => ({ stats: summary }) }))
 
 const copyToClipboard = vi.fn().mockResolvedValue(true)
+const appStore = reactive({
+  contactInfo: '',
+  docUrl: '',
+  cachedPublicSettings: {} as { show_user_id?: boolean },
+})
 const authStore = reactive({
   user: {
     id: 42,
@@ -24,7 +29,7 @@ const authStore = reactive({
 
 vi.mock('@/stores', () => ({
   useAuthStore: () => authStore,
-  useAppStore: () => ({ contactInfo: '', docUrl: '', cachedPublicSettings: {} }),
+  useAppStore: () => appStore,
   useOnboardingStore: () => ({ replay: vi.fn() }),
 }))
 
@@ -41,11 +46,7 @@ vi.mock('@/router/title', () => ({
   resolveRouteMetaKeys: () => ({}),
 }))
 
-vi.mock('@/utils/featureFlags', () => ({
-  FeatureFlags: { modelPlaza: {}, subscription: {} },
-  isFeatureFlagEnabled: () => false,
-  resolveFeatureFlag: () => false,
-}))
+vi.mock('@/stores/app', () => ({ useAppStore: () => appStore }))
 
 vi.mock('@/composables/useClipboard', () => ({
   useClipboard: () => ({ copied: ref(false), copyToClipboard }),
@@ -67,6 +68,7 @@ describe('AppHeader user ID', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     summary.value = null
+    appStore.cachedPublicSettings = {}
     authStore.user = {
       id: 42,
       username: 'Example',
@@ -93,6 +95,29 @@ describe('AppHeader user ID', () => {
       expect(badge.props('noticeId')).toBe('user-id-copy-initial-announcement')
       expect(badge.props('userId')).toBe(42)
     }
+  })
+
+  it.each(['user', 'admin'])('honors the display switch for %s accounts without closing the menu', async (role) => {
+    authStore.user!.role = role
+    appStore.cachedPublicSettings = { show_user_id: false }
+    const wrapper = mountHeader()
+    await wrapper.get('button[aria-label="用户菜单"]').trigger('click')
+    const copyButton = 'button[aria-label="复制用户 ID：42"]'
+    const badge = () => wrapper.findComponent({ name: 'NewFeatureBadge' })
+    expect(wrapper.find(copyButton).exists()).toBe(false)
+    expect(badge().exists()).toBe(false)
+    expect(wrapper.get('a[to="/profile"]').exists()).toBe(true)
+
+    appStore.cachedPublicSettings = { show_user_id: true }
+    await flushPromises()
+    expect(wrapper.find(copyButton).exists()).toBe(true)
+    expect(badge().exists()).toBe(role === 'admin')
+
+    appStore.cachedPublicSettings = { show_user_id: false }
+    await flushPromises()
+    expect(wrapper.find(copyButton).exists()).toBe(false)
+    expect(badge().exists()).toBe(false)
+    expect(wrapper.get('a[to="/profile"]').exists()).toBe(true)
   })
 
   it('shows only a current personal site rank below API keys, never a group rank or cost', async () => {

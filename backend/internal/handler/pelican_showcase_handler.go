@@ -26,10 +26,15 @@ func NewPelicanShowcaseHandler(showcase *service.PelicanShowcaseService) *Pelica
 // List GET /api/v1/pelican-showcase
 // A disabled gallery answers enabled=false with no groups rather than an error.
 func (h *PelicanShowcaseHandler) List(c *gin.Context) {
-	view, err := h.showcase.View(c.Request.Context(), time.Now())
+	now := time.Now()
+	h.showcase.SyncExternalIfDue(c.Request.Context(), now)
+	view, err := h.showcase.View(c.Request.Context(), now)
 	if err != nil {
 		response.InternalError(c, "Failed to load pelican showcase")
 		return
+	}
+	if source := h.showcase.ExternalSource(); view.Enabled && source != nil {
+		source.AppendTo(c.Request.Context(), view, now)
 	}
 	response.Success(c, view)
 }
@@ -38,11 +43,27 @@ func (h *PelicanShowcaseHandler) List(c *gin.Context) {
 // Returns the raw model output; the frontend renders it in a sandboxed iframe.
 func (h *PelicanShowcaseHandler) GetItem(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil || id <= 0 {
+	if err != nil || id == 0 {
 		response.BadRequest(c, "invalid item id")
 		return
 	}
-	item, err := h.showcase.Item(c.Request.Context(), id, time.Now())
+	ctx, now := c.Request.Context(), time.Now()
+	var item *service.PelicanShowcaseItem
+	if id < 0 {
+		source := h.showcase.ExternalSource()
+		if source == nil {
+			response.ErrorFrom(c, service.ErrPelicanShowcaseItemNotFound)
+			return
+		}
+		runtime, loadErr := h.showcase.Settings(ctx)
+		if loadErr != nil {
+			response.ErrorFrom(c, loadErr)
+			return
+		}
+		item, err = source.Item(ctx, id, c.Query("revision"), runtime, now)
+	} else {
+		item, err = h.showcase.Item(ctx, id, now)
+	}
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

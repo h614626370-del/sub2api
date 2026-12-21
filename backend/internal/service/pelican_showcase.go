@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 )
@@ -32,11 +33,13 @@ type PelicanShowcaseGroup struct {
 
 // PelicanShowcaseView is the user gallery. RetentionDays is 0 when auto cleanup is off.
 type PelicanShowcaseView struct {
-	Enabled       bool                    `json:"enabled"`
-	APIEnabled    bool                    `json:"api_enabled"`
-	MaxItems      int                     `json:"max_items"`
-	RetentionDays int                     `json:"retention_days"`
-	Groups        []*PelicanShowcaseGroup `json:"groups"`
+	Enabled             bool                    `json:"enabled"`
+	APIEnabled          bool                    `json:"api_enabled"`
+	MaxItems            int                     `json:"max_items"`
+	RetentionDays       int                     `json:"retention_days"`
+	Groups              []*PelicanShowcaseGroup `json:"groups"`
+	ExternalRevision    string                  `json:"snapshot_revision,omitempty"`
+	ExternalUnavailable bool                    `json:"-"`
 }
 
 // PelicanShowcaseSnapshot is one group test output copied into the gallery.
@@ -77,10 +80,35 @@ type pelicanShowcaseSettings interface {
 type PelicanShowcaseService struct {
 	repo     PelicanShowcaseRepository
 	settings pelicanShowcaseSettings
+	external *PelicanExternalSource
 }
 
 func NewPelicanShowcaseService(repo PelicanShowcaseRepository, settingService *SettingService) *PelicanShowcaseService {
 	return &PelicanShowcaseService{repo: repo, settings: settingService}
+}
+
+func ProvidePelicanShowcaseService(repo PelicanShowcaseRepository, externalCache PelicanExternalShowcaseRepository, settingService *SettingService, groups GroupRepository, cipher SecretEncryptor, cfg *config.Config) *PelicanShowcaseService {
+	s := NewPelicanShowcaseService(repo, settingService)
+	s.external = newPelicanExternalSource(settingService.settingRepo, groups, externalCache, cipher, cfg.Totp.EncryptionKeyConfigured)
+	return s
+}
+
+func (s *PelicanShowcaseService) ExternalSource() *PelicanExternalSource {
+	return s.external
+}
+
+// SyncExternalIfDue refreshes saved external artwork on the configured interval.
+func (s *PelicanShowcaseService) SyncExternalIfDue(ctx context.Context, now time.Time) {
+	if s == nil || s.external == nil {
+		return
+	}
+	runtime, err := s.settings.GetPelicanShowcaseRuntime(ctx)
+	if err == nil {
+		err = s.external.SyncIfDue(ctx, runtime, now)
+	}
+	if err != nil {
+		logger.LegacyPrintf("service.pelican_showcase", "external artwork sync failed: %v", err)
+	}
 }
 
 // PublishGroupResult copies a successful group test answer with real HTML/SVG into the
@@ -141,6 +169,11 @@ func (s *PelicanShowcaseService) Cleanup(ctx context.Context, now time.Time) {
 		return
 	}
 	cfg := runtime.Config
+	if s.external != nil {
+		if err := s.external.SyncIfDue(ctx, runtime, now); err != nil {
+			logger.LegacyPrintf("service.pelican_showcase", "external artwork sync failed: %v", err)
+		}
+	}
 	if err := s.repo.Prune(ctx, cfg.MaxItems, cfg.retentionCutoff(now)); err != nil {
 		logger.LegacyPrintf("service.pelican_showcase", "cleanup failed: %v", err)
 	}

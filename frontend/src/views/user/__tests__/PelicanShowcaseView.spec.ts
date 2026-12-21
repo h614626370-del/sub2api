@@ -95,6 +95,31 @@ afterEach(() => {
 })
 
 describe('PelicanShowcaseView', () => {
+  it('renders mapped artwork under the local group with no source label or delete action', async () => {
+    auth.isAdmin = true
+    getShowcaseItem.mockResolvedValueOnce({
+      ...item(-1, 7),
+      response_text: '<svg onload="externalCallback()"><script>externalCallback()</script><circle r="10"/></svg>',
+    })
+    getShowcase.mockResolvedValue(showcase({
+      snapshot_revision: 'snapshot-v1',
+      groups: [{ id: 7, name: 'Local display group', platform: 'openai', items: [item(-1, 7)] }],
+    }))
+    wrapper = mountView()
+    await settle()
+    expect(wrapper.get('[data-testid="showcase-group-7"]').text()).toContain('Local display group')
+    await wrapper.get('[data-testid="pelican-showcase-card"] button').trigger('click')
+    await flushPromises()
+    expect(getShowcaseItem).toHaveBeenCalledWith(-1, 'snapshot-v1')
+    expect(wrapper.get('[data-testid="showcase-preview"]').text()).toContain('Local display group')
+    const html = wrapper.get('[data-testid="showcase-preview"] iframe').attributes('srcdoc')
+    expect(html).toContain('<circle')
+    expect(html).toContain('externalCallback')
+    expect(html).toContain("connect-src 'none'")
+    expect(wrapper.get('[data-testid="showcase-preview"] iframe').attributes('sandbox')).toContain('allow-scripts')
+    expect(wrapper.find('[data-testid="showcase-remove"]').exists()).toBe(false)
+  })
+
   it('explains that the gallery is closed without asking for items', async () => {
     getShowcase.mockResolvedValue(showcase({ enabled: false, groups: [] }))
     wrapper = mountView()

@@ -314,6 +314,7 @@ export interface PublicSettings {
   /** When false, the whole user-facing subscription surface is hidden. Default true. */
   subscription_conversion_enabled?: boolean
   subscription_enabled: boolean
+  show_user_id: boolean
   api_key_multi_group_enabled?: boolean
   /** Mirrors payment config BALANCE_PAYMENT_DISABLED; true = balance top-up closed (subscription-only site). */
   payment_balance_disabled: boolean

@@ -539,6 +539,7 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 
 	// Subscription feature switch
 	updates[SettingKeySubscriptionEnabled] = strconv.FormatBool(settings.SubscriptionEnabled)
+	updates[SettingKeyShowUserID] = strconv.FormatBool(settings.ShowUserID)
 	updates[SettingKeyAPIKeyGroupQualityRoutingEnabled] = strconv.FormatBool(settings.APIKeyGroupQualityRoutingEnabled)
 	updates[SettingKeyAPIKeyMultiGroupEnabled] = strconv.FormatBool(settings.APIKeyMultiGroupEnabled)
 
