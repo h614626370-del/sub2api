@@ -50,6 +50,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { tab: 'general', id: 'custom-menu', titleKey: 'admin.settings.customMenu.title' },
   { tab: 'agreement', id: 'login-agreement', title: ['登录条款确认', 'Login agreement'] },
   { tab: 'features', id: 'error-requests', titleKey: 'errorInsights.settingsTitle', keywordKeys: ['errorInsights.balanceLabel', 'errorInsights.hide', 'errorInsights.collapse'] },
+  { tab: 'features', id: 'features-show-user-id', titleKey: 'admin.settings.features.showUserId.title', keywordKeys: ['admin.settings.features.showUserId.description', 'admin.settings.features.showUserId.enabled', 'admin.settings.features.showUserId.enabledHint'] },
   { tab: 'features', id: 'api-key-multi-group', titleKey: 'admin.settings.features.apiKeyMultiGroup.title', keywordKeys: ['description', 'enabled'].map(key => `admin.settings.features.apiKeyMultiGroup.${key}`) },
   { tab: 'features', id: 'request-capture', titleKey: 'admin.requestCapture.title' },
   { tab: 'features', id: 'smart-ops-sidebar', titleKey: 'admin.settings.features.smartOpsSidebar.title' },
