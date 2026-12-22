@@ -433,6 +433,7 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		PelicanShowcaseEnabled:           settings.PelicanShowcaseEnabled,
 		PelicanShowcase:                  settings.PelicanShowcase,
 		SubscriptionEnabled:              settings.SubscriptionEnabled,
+		ShowUserID:                       settings.ShowUserID,
 		APIKeyMultiGroupEnabled:          settings.APIKeyMultiGroupEnabled,
 		APIKeyGroupQualityRoutingEnabled: settings.APIKeyGroupQualityRoutingEnabled,
 

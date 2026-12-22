@@ -241,6 +241,25 @@ func TestUpdateSettingsValidatesTencentCaptchaAppIDWhenEnabledFlagIsOmitted(t *t
 	require.Contains(t, rec.Body.String(), "positive integer")
 }
 
+func TestUpdateSettingsShowUserIDPersistsAndKeepsOmittedValue(t *testing.T) {
+	h, repo := newStepUpSwitchTestHandler(t, map[string]string{})
+
+	rec := doUpdateSettings(t, h, map[string]any{"show_user_id": false}, nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "false", repo.values[service.SettingKeyShowUserID])
+	require.Contains(t, rec.Body.String(), `"show_user_id":false`)
+
+	rec = doUpdateSettings(t, h, map[string]any{"site_name": "Example Gateway"}, nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "false", repo.values[service.SettingKeyShowUserID])
+	require.Contains(t, rec.Body.String(), `"show_user_id":false`)
+
+	rec = doUpdateSettings(t, h, map[string]any{"show_user_id": true}, nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "true", repo.values[service.SettingKeyShowUserID])
+	require.Contains(t, rec.Body.String(), `"show_user_id":true`)
+}
+
 // subscription_enabled is an opt-out switch: an explicit false is written as-is,
 // and a later payload that omits the field keeps the stored value.
 func TestUpdateSettingsSubscriptionEnabledIsWritableAndKeptWhenOmitted(t *testing.T) {

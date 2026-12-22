@@ -1393,6 +1393,24 @@ describe("admin SettingsView payment visible method controls", () => {
     wrapper.unmount();
   });
 
+  it.each([undefined, true, false])('loads and saves the user ID display switch (%s)', async (initial) => {
+    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, show_user_id: initial });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get('#settings-tab-features').trigger('click');
+    expect(wrapper.get('h2#settings-section-features-show-user-id').isVisible()).toBe(true);
+    const input = wrapper.get<HTMLInputElement>('#show-user-id');
+    expect(input.isVisible()).toBe(true);
+    expect(input.element.checked).toBe(initial !== false);
+
+    await input.setValue(initial === false);
+    await wrapper.get('form').trigger('submit.prevent');
+    await flushPromises();
+    expect(updateSettings.mock.calls[0]?.[0]).toMatchObject({ show_user_id: initial === false });
+    expect(fetchPublicSettings).toHaveBeenCalledWith(true);
+    wrapper.unmount();
+  });
+
   it.each([undefined, true, false])("Issue1081 defaults, saves and reloads multi-group policy %s", async enabled => {
     getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, ...(enabled === undefined ? {} : { api_key_multi_group_enabled: enabled }) });
     const wrapper = mountView();

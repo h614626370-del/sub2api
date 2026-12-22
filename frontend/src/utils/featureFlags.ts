@@ -118,6 +118,11 @@ export const FeatureFlags = {
     mode: 'opt-out',
     label: 'Subscription',
   }),
+  showUserId: defineFlag({
+    key: 'show_user_id',
+    mode: 'opt-out',
+    label: 'Show user ID',
+  }),
   modelPlaza: defineFlag({
     key: 'model_plaza_enabled',
     mode: 'opt-in',

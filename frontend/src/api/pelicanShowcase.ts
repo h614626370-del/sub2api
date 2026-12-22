@@ -33,6 +33,8 @@ export interface PelicanShowcaseView {
   /** Snapshots older than this are cleaned up; 0 = auto cleanup off. */
   retention_days: number
   groups: PelicanShowcaseGroup[]
+  /** Version for artwork that belongs to a configurable snapshot feed. */
+  snapshot_revision?: string
 }
 
 export async function getShowcase(options?: { signal?: AbortSignal }): Promise<PelicanShowcaseView> {
@@ -40,8 +42,8 @@ export async function getShowcase(options?: { signal?: AbortSignal }): Promise<P
   return data
 }
 
-export async function getShowcaseItem(id: number): Promise<PelicanShowcaseItem> {
-  const { data } = await apiClient.get<PelicanShowcaseItem>(`/pelican-showcase/items/${id}`)
+export async function getShowcaseItem(id: number, revision?: string): Promise<PelicanShowcaseItem> {
+  const { data } = await apiClient.get<PelicanShowcaseItem>(`/pelican-showcase/items/${id}`, revision ? { params: { revision } } : undefined)
   return data
 }
 

@@ -140,7 +140,7 @@
         <PelicanShowcaseRow v-else :label="t('pelicanShowcase.scrollLabel', { group: group.name })">
           <PelicanShowcaseCard
             v-for="item in group.items"
-            :key="item.id"
+            :key="item.id < 0 ? `${view?.snapshot_revision}:${item.id}` : item.id"
             :class="CARD_WIDTH"
             :item="item"
             :group-name="group.name"
@@ -212,7 +212,7 @@
       <template #footer>
         <div class="flex w-full items-center justify-between gap-3">
           <button
-            v-if="isAdmin"
+            v-if="isAdmin && preview && preview.item.id > 0"
             type="button"
             class="btn btn-danger"
             :disabled="removing"
@@ -270,7 +270,7 @@ import { useAuthStore } from '@/stores/auth'
 import type { GroupPlatform } from '@/types'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTimeToMinute, formatRelativeTime } from '@/utils/format'
-import { extractPelicanHtml } from '@/utils/pelicanHtml'
+import { extractExternalPelicanHtml, extractPelicanHtml } from '@/utils/pelicanHtml'
 import { platformBadgeLightClass, platformLabel } from '@/utils/platformColors'
 
 const MAX_CONCURRENT_BODIES = 4
@@ -296,11 +296,11 @@ const showApiDialog = ref(false)
 
 let alive = true
 let loadController: AbortController | null = null
-const bodyQueue: number[] = []
+const bodyQueue: Array<{ id: number; revision?: string; entry: PelicanBody }> = []
 let bodiesInFlight = 0
 
 const groups = computed(() => (view.value?.enabled ? view.value.groups : []))
-const apiItemId = computed(() => groups.value.find((group) => group.items.length)?.items[0]?.id)
+const apiItemId = computed(() => groups.value.flatMap((group) => group.items).find((item) => item.id > 0)?.id)
 const tabs = computed(() => [
   { key: 'all' as TabKey, label: t('pelicanShowcase.allGroups'), count: undefined as number | undefined },
   ...groups.value.map((group) => ({ key: group.id as TabKey, label: group.name, count: group.items.length })),
@@ -324,21 +324,23 @@ watch(groups, (list) => {
 function requestBody(id: number) {
   if (bodies[id]) return
   bodies[id] = { status: 'loading', html: '' }
-  bodyQueue.push(id)
+  bodyQueue.push({ id, revision: id < 0 ? view.value?.snapshot_revision : undefined, entry: bodies[id] })
   pumpBodies()
 }
 
 function pumpBodies() {
   while (alive && bodiesInFlight < MAX_CONCURRENT_BODIES && bodyQueue.length) {
-    const id = bodyQueue.shift()!
+    const { id, revision, entry } = bodyQueue.shift()!
+    if (bodies[id] !== entry) continue
     bodiesInFlight++
-    getShowcaseItem(id)
+    const request = revision ? getShowcaseItem(id, revision) : getShowcaseItem(id)
+    request
       .then((item) => {
-        const html = extractPelicanHtml(item.response_text || '')
-        if (alive) bodies[id] = html ? { status: 'ready', html } : { status: 'invalid', html: '' }
+        const html = (id < 0 ? extractExternalPelicanHtml : extractPelicanHtml)(item.response_text || '')
+        if (alive && bodies[id] === entry) bodies[id] = html ? { status: 'ready', html } : { status: 'invalid', html: '' }
       })
       .catch(() => {
-        if (alive) bodies[id] = { status: 'error', html: '' }
+        if (alive && bodies[id] === entry) bodies[id] = { status: 'error', html: '' }
       })
       .finally(() => {
         bodiesInFlight--
@@ -359,8 +361,14 @@ async function load() {
     // their cards were on screen already and will not report visibility a second time.
     const kept = new Set(next.groups.flatMap((group) => group.items.map((item) => item.id)))
     const retry: number[] = []
+    const sourceChanged = view.value?.snapshot_revision !== next.snapshot_revision
+    if (preview.value && (!kept.has(preview.value.item.id) || (sourceChanged && preview.value.item.id < 0))) closePreview()
     for (const key of Object.keys(bodies)) {
       const id = Number(key)
+      if (id < 0 && sourceChanged) {
+        delete bodies[id]
+        continue
+      }
       if (kept.has(id) && bodies[id].status === 'error') retry.push(id)
       if (!kept.has(id) || bodies[id].status === 'error') delete bodies[id]
     }
@@ -392,7 +400,7 @@ function closePreview() {
 async function removeItem() {
   const target = preview.value
   confirmingRemove.value = false
-  if (!target || removing.value) return
+  if (!target || target.item.id <= 0 || removing.value) return
   removing.value = true
   try {
     await removeShowcaseItem(target.item.id)

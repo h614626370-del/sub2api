@@ -75,6 +75,20 @@
               </div>
             </fieldset>
           </form>
+          <div class="border-t border-gray-100 px-5 py-4 dark:border-dark-700">
+            <button
+              type="button"
+              class="flex w-full items-center justify-between gap-2 text-left text-sm font-semibold text-gray-900 dark:text-white"
+              :aria-expanded="showExternalSource"
+              aria-controls="pelican-external-source-panel"
+              data-testid="pelican-external-source-open"
+              @click="showExternalSource = !showExternalSource"
+            >
+              {{ t('pelicanTests.externalSource.title') }}
+              <Icon name="chevronDown" size="sm" :class="showExternalSource ? 'rotate-180' : ''" aria-hidden="true" />
+            </button>
+            <PelicanExternalSourceSettings v-if="showExternalSource" id="pelican-external-source-panel" />
+          </div>
         </section>
 
         <section class="plans-card" data-testid="pelican-group-tests">
@@ -336,6 +350,7 @@
 </template>
 
 <script setup lang="ts">
+import PelicanExternalSourceSettings from '@/components/admin/account/PelicanExternalSourceSettings.vue'
 import PelicanQuestionBankDialog from '@/components/admin/account/PelicanQuestionBankDialog.vue'
 import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'
 import { NEW_FEATURE_NOTICES } from '@/constants/newFeatureNotices'
@@ -393,6 +408,7 @@ const auth = useAuthStore()
 const plans = ref<PelicanGroupTestPlan[]>([])
 const plansLoaded = ref(false)
 const settings = ref<PelicanShowcaseSettings | null>(null)
+const showExternalSource = ref(false)
 const draft = ref<PelicanShowcaseSettings | null>(null)
 const results = ref<PelicanGroupTestResult[]>([])
 const resultsLoaded = ref(false)

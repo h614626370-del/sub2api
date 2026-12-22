@@ -145,6 +145,52 @@ export async function updateShowcaseSettings(settings: PelicanShowcaseSettings):
   return data
 }
 
+export interface PelicanExternalMapping {
+  external_group_id: number
+  local_group_id: number
+  /** Stored for the admin mapping screen; the user gallery keeps the local group name. */
+  external_group_name?: string
+}
+
+export interface PelicanExternalSettings {
+  enabled: boolean
+  origin: string
+  sync_interval_minutes: number
+  api_key_configured: boolean
+  mappings: PelicanExternalMapping[]
+}
+
+export interface PelicanExternalInput {
+  enabled: boolean
+  origin: string
+  api_key?: string
+  sync_interval_minutes: number
+  mappings: PelicanExternalMapping[]
+}
+
+export interface PelicanExternalGroup {
+  id: number
+  name: string
+  item_count: number
+}
+
+const externalSourcePath = '/admin/pelican-showcase/external-source'
+
+export async function getExternalSource(): Promise<PelicanExternalSettings> {
+  const { data } = await apiClient.get<PelicanExternalSettings>(externalSourcePath)
+  return data
+}
+
+export async function saveExternalSource(input: PelicanExternalInput): Promise<PelicanExternalSettings> {
+  const { data } = await apiClient.put<PelicanExternalSettings>(externalSourcePath, input)
+  return data
+}
+
+export async function testExternalSource(input: PelicanExternalInput): Promise<PelicanExternalGroup[]> {
+  const { data } = await apiClient.post<{ groups: PelicanExternalGroup[] }>(`${externalSourcePath}/test`, input)
+  return data.groups
+}
+
 export async function getQuestionBank(): Promise<PelicanQuestionBank> {
   const { data } = await apiClient.get<PelicanQuestionBank>('/admin/pelican-question-bank')
   return data

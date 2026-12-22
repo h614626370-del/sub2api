@@ -69,6 +69,11 @@ func TestMigrationsRunner_IsIdempotent_AndSchemaIsUpToDate(t *testing.T) {
 	requireColumn(t, tx, "pelican_showcase_items", "response_text", "text", 0, false)
 	requireColumn(t, tx, "pelican_showcase_items", "generated_at", "timestamp with time zone", 0, false)
 	requireIndex(t, tx, "pelican_showcase_items", "idx_pelican_showcase_items_group_generated")
+	// External Pelican results are copied with their full response body and sync revision.
+	requireColumn(t, tx, "pelican_external_showcase_items", "response_text", "text", 0, false)
+	requireColumn(t, tx, "pelican_external_showcase_items", "revision", "text", 0, false)
+	requireIndex(t, tx, "pelican_external_showcase_items", "idx_pelican_external_showcase_local_generated")
+	requireColumn(t, tx, "pelican_external_showcase_sync_state", "synced_at", "timestamp with time zone", 0, false)
 
 	// api_keys: key length should be 128
 	requireColumn(t, tx, "api_keys", "key", "character varying", 128, false)

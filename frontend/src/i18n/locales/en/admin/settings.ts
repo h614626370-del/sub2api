@@ -18,6 +18,12 @@ export default {
         payment: 'Payment',
       },
       features: {
+        showUserId: {
+          title: 'User ID',
+          description: 'Manage user ID visibility in the account menu.',
+          enabled: 'Show user ID',
+          enabledHint: 'When enabled, users can view and copy their own ID in the top-right account menu.',
+        },
         apiKeyMultiGroup: {
           title: 'API key multi-group routing',
           description: 'Enabled by default. When disabled, keys select and route through their primary group only. Existing additional bindings are preserved and resume when enabled again. Historical usage stays unchanged.',

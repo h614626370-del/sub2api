@@ -243,6 +243,7 @@ func (s *SettingService) getBasePublicSettings(ctx context.Context) (*PublicSett
 		SettingKeyAvailableChannelsEnabled,
 		SettingKeyPelicanShowcaseEnabled,
 		SettingKeySubscriptionEnabled,
+		SettingKeyShowUserID,
 		SettingKeySubscriptionConversion,
 		SettingKeyAPIKeyMultiGroupEnabled,
 		SettingKeyModelPlazaEnabled,
@@ -396,6 +397,7 @@ func (s *SettingService) getBasePublicSettings(ctx context.Context) (*PublicSett
 		PelicanShowcaseEnabled:   settings[SettingKeyPelicanShowcaseEnabled] == "true",
 
 		SubscriptionEnabled:     !isFalseSettingValue(settings[SettingKeySubscriptionEnabled]),
+		ShowUserID:              !isFalseSettingValue(settings[SettingKeyShowUserID]),
 		APIKeyMultiGroupEnabled: !isFalseSettingValue(settings[SettingKeyAPIKeyMultiGroupEnabled]),
 		// Retain the legacy flag as false so cached user clients cannot expose this admin-only feature.
 		SubscriptionConversionEnabled: false,
@@ -751,6 +753,7 @@ type PublicSettingsInjectionPayload struct {
 	PelicanShowcaseEnabled                bool `json:"pelican_showcase_enabled"`
 	SubscriptionConversionEnabled         bool `json:"subscription_conversion_enabled"`
 	SubscriptionEnabled                   bool `json:"subscription_enabled"`
+	ShowUserID                            bool `json:"show_user_id"`
 	APIKeyMultiGroupEnabled               bool `json:"api_key_multi_group_enabled"`
 	ModelPlazaEnabled                     bool `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth                 bool `json:"model_plaza_require_auth"`
@@ -858,6 +861,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		PelicanShowcaseEnabled:                settings.PelicanShowcaseEnabled,
 		SubscriptionConversionEnabled:         settings.SubscriptionConversionEnabled,
 		SubscriptionEnabled:                   settings.SubscriptionEnabled,
+		ShowUserID:                            settings.ShowUserID,
 		APIKeyMultiGroupEnabled:               settings.APIKeyMultiGroupEnabled,
 		ModelPlazaEnabled:                     settings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:                 settings.ModelPlazaRequireAuth,

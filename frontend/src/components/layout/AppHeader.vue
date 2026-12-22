@@ -141,7 +141,7 @@
                   {{ displayName }}
                 </div>
                 <div class="text-xs text-gray-500 dark:text-dark-400">{{ user.email }}</div>
-                <div class="mt-2 flex items-center gap-2">
+                <div v-if="showUserId" class="mt-2 flex items-center gap-2">
                   <button
                     type="button"
                     :aria-label="t('common.copyUserId', { id: user.id })"
@@ -317,6 +317,7 @@ const yesterdaySiteRank = computed(() => {
   return entry.day === `${part('year')}-${part('month')}-${part('day')}` ? entry : null
 })
 const user = computed(() => authStore.user)
+const showUserId = computed(() => isFeatureFlagEnabled(FeatureFlags.showUserId))
 const dropdownRef = ref<HTMLElement | null>(null)
 const contactInfo = computed(() => appStore.contactInfo)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
