@@ -3,6 +3,9 @@ import tutorials from './tutorials'
 import homepage from './homepage'
 import subscriptionConversion from './subscriptionConversion'
 import imageMaster from './imageMaster'
+import fundsLedger from './fundsLedger'
+import userRecharges from './userRecharges'
+import publicTransit from './publicTransit'
 import subsiteAdmin from './subsiteAdmin'
 import companySites from './companySites'
 import teams from './teams'
@@ -13,6 +16,7 @@ import billing from './billing'
 import imageUsage from './imageUsage'
 import coupon from './coupon'
 import qqbot from './qqbot'
+import upstreamPools from './upstreamPools'
 import matureProviders from './matureProviders'
 import autoCredit from './autoCredit'
 import accountPerformance from './accountPerformance'
@@ -22,6 +26,7 @@ import accountTestTiming from './accountTestTiming'
 import openaiAuth from './openaiAuth'
 import upstreamEntities from './upstreamEntities'
 import channelConfig from './channelConfig'
+import priceCatalog from './priceCatalog'
 import mediaGeneration from './mediaGeneration'
 import profitOps from './profitOps'
 import upstreamOps from './upstreamOps'
@@ -80,6 +85,7 @@ export default {
   imageUsage,
   coupon,
   ...qqbot,
+  upstreamPools,
   matureProviders,
   apiKeyModelPolicy,
   autoCredit,
@@ -99,8 +105,11 @@ export default {
   channelOps,
   upstreamOps,
   channelConfig,
+  priceCatalog,
   mediaGeneration,
   profitOps,
+  userRecharges,
+  fundsLedger,
   controlledExperiments,
   usageDiscount: {
     enable: "启动用量优惠",
@@ -268,7 +277,7 @@ export default {
     scope_required: '启用前至少选择一项权限。', parent_origin_required: '内嵌应用必须设置至少一个允许的父来源。',
     scopes: { profile: '读取用户标识与昵称', email: '读取邮箱', 'balance:read': '查询余额或订阅', 'usage:read': '查询应用消费', 'models:read': '查看模型', 'inference:invoke': '调用模型', offline_access: '离线刷新授权' }
   },
-  ...landing,
+  ...landing, ...publicTransit,
   ...common,
   ...dashboard,
   ...channelMonitorV2,

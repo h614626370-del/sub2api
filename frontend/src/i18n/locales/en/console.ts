@@ -3,6 +3,9 @@ import tutorials from './tutorials'
 import homepage from './homepage'
 import subscriptionConversion from './subscriptionConversion'
 import imageMaster from './imageMaster'
+import fundsLedger from './fundsLedger'
+import userRecharges from './userRecharges'
+import publicTransit from './publicTransit'
 import subsiteAdmin from './subsiteAdmin'
 import companySites from './companySites'
 import teams from './teams'
@@ -13,6 +16,7 @@ import billing from './billing'
 import imageUsage from './imageUsage'
 import coupon from './coupon'
 import qqbot from './qqbot'
+import upstreamPools from './upstreamPools'
 import matureProviders from './matureProviders'
 import autoCredit from './autoCredit'
 import accountPerformance from './accountPerformance'
@@ -22,6 +26,7 @@ import accountTestTiming from './accountTestTiming'
 import openaiAuth from './openaiAuth'
 import upstreamEntities from './upstreamEntities'
 import channelConfig from './channelConfig'
+import priceCatalog from './priceCatalog'
 import mediaGeneration from './mediaGeneration'
 import profitOps from './profitOps'
 import upstreamOps from './upstreamOps'
@@ -80,6 +85,7 @@ export default {
   imageUsage,
   coupon,
   ...qqbot,
+  upstreamPools,
   matureProviders,
   apiKeyModelPolicy,
   autoCredit,
@@ -99,8 +105,11 @@ export default {
   channelOps,
   upstreamOps,
   channelConfig,
+  priceCatalog,
   mediaGeneration,
   profitOps,
+  userRecharges,
+  fundsLedger,
   controlledExperiments,
   usageDiscount: {
     enable: "Enable discounts",
@@ -268,7 +277,7 @@ export default {
     scope_required: 'Allow at least one permission before activation.', parent_origin_required: 'Embedded apps need at least one allowed parent origin.',
     scopes: { profile: 'Read ID and name', email: 'Read email', 'balance:read': 'Read balance or subscription', 'usage:read': 'Read app spend', 'models:read': 'List models', 'inference:invoke': 'Run models', offline_access: 'Refresh access offline' }
   },
-  ...landing,
+  ...landing, ...publicTransit,
   ...common,
   ...dashboard,
   ...channelMonitorV2,

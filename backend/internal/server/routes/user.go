@@ -206,6 +206,7 @@ func RegisterUserRoutes(
 		if shop := h.Catfk; shop != nil {
 			catfk := authenticated.Group("/catfk")
 			catfk.GET("/products", shop.Products)
+			catfk.POST("/quote", panelRateLimiter.Heavy(), shop.Quote)
 			catfk.POST("/order", panelRateLimiter.Heavy(), shop.Create)
 			catfk.POST("/checkout", panelRateLimiter.Heavy(), shop.Checkout)
 			catfk.POST("/query", shop.Check(false))
@@ -235,11 +236,21 @@ func RegisterUserRoutes(
 			monitors.GET("/:id/status", h.ChannelMonitor.GetStatus)
 		}
 
-		// 鹈鹕测智展示（用户只读；功能关闭时返回空画廊）
+		// 鹈鹕测智。自测只对登录用户提供，独立于对外只读 API。
 		showcase := authenticated.Group("/pelican-showcase")
 		{
 			showcase.GET("", h.PelicanShowcase.List)
 			showcase.GET("/items/:id", h.PelicanShowcase.GetItem)
+			self := showcase.Group("/self-tests")
+			self.GET("/options", h.PelicanShowcase.SelfOptions)
+			self.GET("/questions", h.PelicanShowcase.SelfQuestions)
+			self.PUT("/questions", panelRateLimiter.Heavy(), h.PelicanShowcase.SelfQuestions)
+			self.POST("/quote", panelRateLimiter.Heavy(), h.PelicanShowcase.SelfQuote)
+			self.POST("", panelRateLimiter.Heavy(), h.PelicanShowcase.StartSelf)
+			self.GET("", h.PelicanShowcase.SelfList)
+			self.GET("/items/:id", h.PelicanShowcase.SelfList)
+			self.GET("/mine", h.PelicanShowcase.SelfMine)
+			self.GET("/mine/:id", h.PelicanShowcase.SelfMine)
 		}
 
 		// V2 passive views require feature on + mode=v2.

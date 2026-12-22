@@ -8,6 +8,7 @@ import enCommon from "@/i18n/locales/en/common";
 import enSettings from "@/i18n/locales/en/admin/settings";
 import zhCommon from "@/i18n/locales/zh/common";
 import zhSettings from "@/i18n/locales/zh/admin/settings";
+import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import SettingsView from "../SettingsView.vue";
 import { apiClient } from "@/api/client";
 import NewFeatureBadge from "@/components/common/NewFeatureBadge.vue";
@@ -615,6 +616,7 @@ function mountView() {
         teleport: true,
         ThemeCustomizer: true,
         AppLayout: AppLayoutStub,
+        AdminAccessKeysSettings: true,
         Select: SelectStub,
         Toggle: ToggleStub,
         Icon: true,
@@ -946,7 +948,7 @@ describe("admin SettingsView payment visible method controls", () => {
     const add = wrapper.findAll('button').find(b => b.text() === 'admin.settings.webSearchEmulation.addProvider');
     await add!.trigger('click');
     const providerSelect = wrapper.findAll('select').find(s => s.find('option[value="deepseek"]').exists())!;
-    expect(providerSelect.findAll('option').map(o => o.attributes('value'))).toEqual(['brave', 'tavily', 'deepseek', 'exa']);
+    expect(providerSelect.findAll('option').map(o => o.attributes('value'))).toEqual(['brave', 'tavily', 'deepseek', 'exa', 'searchapi']);
     await providerSelect.setValue('deepseek');
     expect(wrapper.text()).toContain('admin.settings.webSearchEmulation.deepSeekHint');
     await wrapper.get('input[placeholder="admin.settings.webSearchEmulation.apiKeyPlaceholder"]').setValue('fictional-deepseek-key');
@@ -1155,8 +1157,8 @@ describe("admin SettingsView payment visible method controls", () => {
     await tabBadge("gateway").trigger("click");
     await flushPromises();
 
-    // The five gateway notices each occupy their own place in tab flow.
-    for (let remaining = 4; remaining > 0; remaining--) {
+    // Each of the six gateway notices occupies its own place in tab flow.
+    for (let remaining = 5; remaining > 0; remaining--) {
       expect(tabBadge("gateway").exists()).toBe(true);
       await tabBadge("gateway").trigger("click");
       await flushPromises();
@@ -1279,6 +1281,176 @@ describe("admin SettingsView payment visible method controls", () => {
     await flushPromises();
     expect(updateSettings.mock.calls[1]?.[0]).toMatchObject({ channel_monitor_mode: "v1" });
     wrapper.unmount();
+  });
+
+  it("defaults the model plaza to V1 and saves V2 customer prices without overwriting hidden V1 settings", async () => {
+    const savedCurrency = {
+      wallet_currency: "USD", wallet_unit_value: 1, customer_currency: "USD", official_currency: "CNY",
+      official_platform_currencies: { custom: "CNY" }, official_model_currencies: { example: "USD" },
+    };
+    const settings = {
+      ...baseSettingsResponse,
+      model_plaza_enabled: false,
+      model_plaza_require_auth: true,
+      model_plaza_usd_to_cny_rate: 7.2,
+      model_plaza_description: "Sample pricing",
+      model_plaza_currency: savedCurrency,
+    };
+    getSettings.mockResolvedValueOnce(settings);
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("#settings-tab-features").trigger("click");
+    const v1 = '[data-testid="settings-model-plaza-mode-v1"]';
+    const v2 = '[data-testid="settings-model-plaza-mode-v2"]';
+    expect(wrapper.find(v1).exists()).toBe(false);
+    await wrapper.get("#model-plaza-enabled").setValue(true);
+    expect(wrapper.get(v1).attributes("aria-pressed")).toBe("true");
+    const official = '[data-testid="plaza-official-currency"]';
+    await wrapper.get(official).setValue("USD");
+    await wrapper.get("[data-rule-target]").setValue("draft");
+    await wrapper.get("[data-rule-target]").setValue("");
+    await wrapper.get(v2).trigger("click");
+    expect(wrapper.find(official).exists()).toBe(false);
+    expect(wrapper.find("[data-rule-target]").exists()).toBe(false);
+    await wrapper.get('[data-testid="plaza-customer-currency"]').setValue("CNY");
+    await wrapper.get("#plaza-wallet-value").setValue("2");
+    expect(wrapper.get(v2).attributes("aria-pressed")).toBe("true");
+    expect(wrapper.get(v1).attributes("aria-pressed")).toBe("false");
+    expect(updateSettings).not.toHaveBeenCalled();
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings.mock.calls[0]?.[0]).toMatchObject({
+      model_plaza_enabled: true,
+      model_plaza_mode: "v2",
+      model_plaza_require_auth: true,
+      model_plaza_usd_to_cny_rate: 7.2,
+      model_plaza_description: "Sample pricing",
+    });
+    const saved = updateSettings.mock.calls[0]![0];
+    expect(saved.model_plaza_currency).toEqual({ ...savedCurrency, customer_currency: "CNY", wallet_unit_value: 2 });
+    expect(fetchPublicSettings).toHaveBeenCalledWith(true);
+    wrapper.unmount();
+
+    getSettings.mockResolvedValueOnce({ ...settings, model_plaza_enabled: true, model_plaza_mode: "v2", model_plaza_currency: saved.model_plaza_currency });
+    const reloaded = mountView();
+    await flushPromises();
+    expect(reloaded.get(v2).attributes("aria-pressed")).toBe("true");
+    expect(reloaded.find(official).exists()).toBe(false);
+    await reloaded.get(v1).trigger("click");
+    expect(reloaded.get(official).element).toHaveProperty("value", "CNY");
+    expect(reloaded.findAll("[data-rule-target]").map(row => (row.element as HTMLInputElement).value)).toEqual(["custom", "example"]);
+    await reloaded.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings.mock.calls[1]?.[0]).toMatchObject({ model_plaza_mode: "v1" });
+  });
+
+  it("falls back to V1 for unknown model plaza versions and omits an unchanged selection", async () => {
+    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, model_plaza_enabled: true, model_plaza_mode: "unknown" });
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="settings-model-plaza-mode-v1"]').attributes("aria-pressed")).toBe("true");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    expect(updateSettings.mock.calls[0]?.[0]?.model_plaza_mode).toBeUndefined();
+  });
+
+  it("only edits model plaza performance in V2 and preserves the saved preference across V1", async () => {
+    const key = "model_plaza_performance_enabled";
+    const selector = "#model-plaza-performance-enabled";
+    const v1 = '[data-testid="settings-model-plaza-mode-v1"]';
+    const v2 = '[data-testid="settings-model-plaza-mode-v2"]';
+    const settings = { ...baseSettingsResponse, model_plaza_enabled: false };
+    getSettings.mockImplementation(async () => ({ ...settings }));
+    updateSettings.mockImplementation(async payload => {
+      Object.assign(settings, JSON.parse(JSON.stringify(payload)));
+      return { ...settings };
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("#settings-tab-features").trigger("click");
+    expect(wrapper.find(selector).exists()).toBe(false);
+    await wrapper.get("#model-plaza-enabled").setValue(true);
+    expect(wrapper.find(selector).exists()).toBe(false);
+    await wrapper.get(v2).trigger("click");
+    const toggle = () => wrapper.get<HTMLInputElement>(selector);
+    expect(toggle().element.checked).toBe(false);
+    await toggle().setValue(true);
+    await wrapper.get(v1).trigger("click");
+    expect(wrapper.find(selector).exists()).toBe(false);
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings.mock.calls[0]![0]).not.toHaveProperty(key);
+
+    await wrapper.get(v2).trigger("click");
+    expect(toggle().element.checked).toBe(false);
+    await toggle().setValue(true);
+    await wrapper.get(v1).trigger("click");
+    await wrapper.get(v2).trigger("click");
+    expect(toggle().element.checked).toBe(true);
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings.mock.calls[1]![0]).toMatchObject({ [key]: true, model_plaza_mode: "v2" });
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings.mock.calls[2]![0]).not.toHaveProperty(key);
+    await wrapper.get(v1).trigger("click");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings.mock.calls[3]![0]).toHaveProperty("model_plaza_mode", "v1");
+    expect(updateSettings.mock.calls[3]![0]).not.toHaveProperty(key);
+    wrapper.unmount();
+
+    const reloaded = mountView();
+    await flushPromises();
+    expect(reloaded.find(selector).exists()).toBe(false);
+    await reloaded.get(v2).trigger("click");
+    expect(reloaded.get<HTMLInputElement>(selector).element.checked).toBe(true);
+    await reloaded.get(selector).setValue(false);
+    await reloaded.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings.mock.calls[4]![0]).toHaveProperty(key, false);
+  });
+
+  const { modelPlazaCurrency, modelPlazaMode, modelPlazaPerformance } = NEW_FEATURE_NOTICES;
+  it.each([
+    { previous: modelPlazaCurrency, notice: modelPlazaMode, entry: ".settings-tabs", enabled: true },
+    { previous: modelPlazaCurrency, notice: modelPlazaMode, entry: "#settings-section-features-model-plaza", enabled: false },
+    { previous: modelPlazaCurrency, notice: modelPlazaMode, entry: "legend", enabled: true },
+    { previous: modelPlazaMode, notice: modelPlazaPerformance, entry: ".settings-tabs", enabled: true },
+    { previous: modelPlazaMode, notice: modelPlazaPerformance, entry: "#settings-section-features-model-plaza", enabled: false },
+    { previous: modelPlazaMode, notice: modelPlazaPerformance, entry: "#model-plaza-performance", enabled: true },
+  ])("shares model plaza notice $notice dismissal from $entry across toggles and reloads", async ({ previous, notice, entry, enabled }) => {
+    localStorage.setItem("sub2api:new-feature-notices:v1:41", JSON.stringify([previous]));
+    const mode = notice === modelPlazaPerformance ? "v2" : "v1";
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, model_plaza_enabled: true, model_plaza_mode: mode });
+    const badges = (view: ReturnType<typeof mountView>, id: string) => view.findAllComponents(NewFeatureBadge)
+      .filter(b => b.props("noticeId") === id)
+      .flatMap(b => b.findAll('[data-testid="new-feature-badge"]'));
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("#settings-tab-features").trigger("click");
+    expect(badges(wrapper, previous)).toHaveLength(0);
+    if (mode === "v2") {
+      await wrapper.get('[data-testid="settings-model-plaza-mode-v1"]').trigger("click");
+      expect(badges(wrapper, modelPlazaPerformance)).toHaveLength(0);
+      await wrapper.get('[data-testid="settings-model-plaza-mode-v2"]').trigger("click");
+    } else {
+      expect(badges(wrapper, modelPlazaPerformance)).toHaveLength(0);
+    }
+    if (!enabled) await wrapper.get("#model-plaza-enabled").setValue(false);
+    if (mode === "v1") expect(badges(wrapper, modelPlazaPerformance)).toHaveLength(0);
+    expect(badges(wrapper, notice)).toHaveLength(2);
+    await badges(wrapper, notice).find(b => b.element.closest(entry))!.trigger("click");
+    expect(badges(wrapper, notice)).toHaveLength(0);
+    await wrapper.get("#model-plaza-enabled").setValue(!enabled);
+    expect(badges(wrapper, notice)).toHaveLength(0);
+    expect(updateSettings).not.toHaveBeenCalled();
+    wrapper.unmount();
+    const reloaded = mountView();
+    await flushPromises();
+    expect(badges(reloaded, previous)).toHaveLength(0);
+    expect(badges(reloaded, notice)).toHaveLength(0);
   });
 
   it("edits the support ticket card and sends a cleaned config", async () => {
@@ -2040,6 +2212,87 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
+  it("does not replay stale security switches when saving another tab", async () => {
+    getSettings.mockResolvedValue({
+      ...baseSettingsResponse,
+      step_up_enabled: false,
+      session_binding_enabled: false,
+    });
+    const wrapper = mountView();
+    await flushPromises();
+
+    const current = {
+      ...baseSettingsResponse,
+      totp_enabled: true,
+      step_up_enabled: true,
+      session_binding_enabled: true,
+      passkey_enabled: false,
+    };
+    updateSettings.mockImplementation(async (payload) => ({ ...current, ...payload }));
+    await wrapper.get('[data-testid="compact-home-toggle"]').setValue(true);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+
+    await openSecurityTab(wrapper);
+    expect(wrapper.get<HTMLInputElement>('[data-testid="totp-toggle"]').element.checked).toBe(true);
+    expect(wrapper.get<HTMLInputElement>('[data-testid="step-up-toggle"]').element.checked).toBe(true);
+    await wrapper.get('[data-testid="compact-home-toggle"]').setValue(false);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(updateSettings.mock.calls.map(([payload]) => payload.compact_home_enabled)).toEqual([true, false]);
+    for (const [payload] of updateSettings.mock.calls) {
+      expect(payload).not.toHaveProperty("totp_enabled");
+      expect(payload).not.toHaveProperty("step_up_enabled");
+      expect(payload).not.toHaveProperty("passkey_enabled");
+      expect(payload).not.toHaveProperty("session_binding_enabled");
+    }
+  });
+
+  it("keeps an explicit step-up disable across verification without replaying TOTP", async () => {
+    getSettings.mockResolvedValue({
+      ...baseSettingsResponse,
+      step_up_enabled: true,
+      totp_enabled: true,
+      totp_encryption_key_configured: true,
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    await openSecurityTab(wrapper);
+    const totp = wrapper.get('[data-testid="totp-toggle"]');
+    await totp.setValue(false);
+    await totp.setValue(true);
+    await wrapper.get('[data-testid="step-up-toggle"]').setValue(false);
+    updateSettings.mockRejectedValueOnce({ reason: "STEP_UP_REQUIRED" });
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    const prompt = wrapper.getComponent(TotpStepUpDialog).props("controller");
+    expect(prompt.visible.value).toBe(true);
+    prompt.onVerified();
+    await flushPromises();
+
+    expect(updateSettings).toHaveBeenCalledTimes(2);
+    for (const [payload] of updateSettings.mock.calls) {
+      expect(payload.step_up_enabled).toBe(false);
+      expect(payload).not.toHaveProperty("totp_enabled");
+    }
+  });
+
+  it("retries explicit TOTP edits after a failed save and clears them only on success", async () => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, totp_encryption_key_configured: true });
+    const wrapper = mountView();
+    await flushPromises();
+    await openSecurityTab(wrapper);
+    await wrapper.get('[data-testid="totp-toggle"]').setValue(true);
+    updateSettings.mockRejectedValueOnce(new Error("save failed"));
+    for (let i = 0; i < 3; i++) {
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+    }
+    expect(updateSettings.mock.calls.map(([payload]) => payload.totp_enabled)).toEqual([true, true, undefined]);
+  });
+
   it("shows valid passkey RP configuration and persists the sign-in toggle", async () => {
     const wrapper = mountView();
 
@@ -2739,9 +2992,15 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(payload.grok_video_source_url_enabled).toBe(false);
   });
 
-  it.each([0, 1])("persists the 409 Beta notice dismissal from entry %s without dismissing other features", async (index) => {
-    const old = NEW_FEATURE_NOTICES.protocolFeatureSwitches;
-    const notice = NEW_FEATURE_NOTICES.openai409OmitEncryptedHistory;
+  it.each([
+    [NEW_FEATURE_NOTICES.openai409OmitEncryptedHistory, 0],
+    [NEW_FEATURE_NOTICES.openai409OmitEncryptedHistory, 1],
+    [NEW_FEATURE_NOTICES.openaiSameUserContinuation, 0],
+    [NEW_FEATURE_NOTICES.openaiSameUserContinuation, 1],
+  ] as const)("persists %s dismissal from entry %s without dismissing other features", async (notice, index) => {
+    const old = notice === NEW_FEATURE_NOTICES.openaiSameUserContinuation
+      ? NEW_FEATURE_NOTICES.openai409OmitEncryptedHistory
+      : NEW_FEATURE_NOTICES.protocolFeatureSwitches;
     localStorage.setItem('sub2api:new-feature-notices:v1:41', JSON.stringify([old]));
     const wrapper = mountView();
     await flushPromises();
@@ -2762,6 +3021,45 @@ describe("admin SettingsView payment visible method controls", () => {
       .flatMap(b => b.findAll('[data-testid="new-feature-badge"]'))).toHaveLength(0);
     const later = mount(NewFeatureBadge, { props: { noticeId: 'fixture-next-409-beta-notice', userId: 41 }, global: { plugins: [createPinia()] } });
     expect(later.find('[data-testid="new-feature-badge"]').exists()).toBe(true);
+  });
+
+  it("defaults same-user continuation off and saves only an explicit opt-in with 409 recovery", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await openGatewayTab(wrapper);
+    const toggle = wrapper.get<HTMLInputElement>('[data-testid="openai-same-user-continuation-toggle"]');
+    expect(toggle.element.checked).toBe(false);
+    expect(toggle.element.disabled).toBe(true);
+    await wrapper.get('[data-testid="openai-409-omit-encrypted-history-toggle"]').setValue(true);
+    expect(toggle.element.disabled).toBe(false);
+    expect(toggle.element.checked).toBe(false);
+    await toggle.setValue(true);
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
+      openai_same_user_continuation_enabled: true,
+      openai_409_omit_encrypted_history_enabled: true,
+    });
+  });
+
+  it("loads same-user continuation and allows disabling it independently", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      openai_409_omit_encrypted_history_enabled: true,
+      openai_same_user_continuation_enabled: true,
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    await openGatewayTab(wrapper);
+    const toggle = wrapper.get<HTMLInputElement>('[data-testid="openai-same-user-continuation-toggle"]');
+    expect(toggle.element.checked).toBe(true);
+    await toggle.setValue(false);
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
+      openai_same_user_continuation_enabled: false,
+      openai_409_omit_encrypted_history_enabled: true,
+    });
   });
 
   it("loads and saves the 409 encrypted history omission Beta", async () => {

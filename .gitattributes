@@ -21,3 +21,7 @@ backend/internal/pkg/modeltrace/data/unified_bank.json text eol=lf
 
 # Dockerfile
 Dockerfile text eol=lf
+
+# ModelTrace verifies the exact embedded bytes against its pinned manifest.
+backend/internal/pkg/modeltrace/data/unified_bank.json text eol=lf
+backend/internal/pkg/modeltrace/data/shared_detector.bin binary

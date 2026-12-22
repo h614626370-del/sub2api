@@ -100,9 +100,10 @@ var ProviderSet = wire.NewSet(
 	NewScheduledTestResultRepository, // 定时测试结果仓储
 	NewQualityRuleTemplateRepository, // 质量运维分组规则仓储
 	NewPelicanQuestionBankRepository, // 鹈鹕测智随机题库
-	NewPelicanShowcaseRepository,           // 鹈鹕测智用户展示快照仓储
+	NewPelicanSelfTestRepository,
+	NewPelicanShowcaseRepository,         // 鹈鹕测智用户展示快照仓储
 	NewPelicanExternalShowcaseRepository, // 外站鹈鹕作品本地缓存
-	NewPelicanGroupTestRepository,    // 鹈鹕测智分组测试计划与结果仓储
+	NewPelicanGroupTestRepository,        // 鹈鹕测智分组测试计划与结果仓储
 	NewControlledExperimentRepository,
 	NewProxyRepository,
 	NewRedeemCodeRepository,
@@ -134,6 +135,7 @@ var ProviderSet = wire.NewSet(
 	NewPluginKVStore,
 	NewChannelRepository,
 	NewChannelMonitorRepository,
+	NewModelPlazaPerformanceRepository,
 	NewChannelMonitorV2Repository,
 	NewChannelMonitorV3Repository,
 	NewSupportTicketRepository,

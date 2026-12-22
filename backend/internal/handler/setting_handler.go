@@ -124,8 +124,11 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		SubscriptionEnabled:      settings.SubscriptionEnabled,
 		ShowUserID:               settings.ShowUserID,
 		APIKeyMultiGroupEnabled:  settings.APIKeyMultiGroupEnabled,
+		PublicTransitEnabled:     settings.PublicTransitEnabled,
+		PublicTransitPageEnabled: settings.PublicTransitPageEnabled,
 
 		ModelPlazaEnabled:       settings.ModelPlazaEnabled,
+		ModelPlazaMode:          settings.ModelPlazaMode,
 		ModelPlazaRequireAuth:   settings.ModelPlazaRequireAuth,
 		PluginManagementEnabled: settings.PluginManagementEnabled,
 
