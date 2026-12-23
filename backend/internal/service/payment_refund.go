@@ -271,10 +271,26 @@ func (s *PaymentService) PrepareRefund(ctx context.Context, oid int64, amt float
 func (s *PaymentService) prepDeduct(ctx context.Context, o *dbent.PaymentOrder, p *RefundPlan, force bool) *RefundResult {
 	if o.OrderType == payment.OrderTypeSubscription {
 		p.DeductionType = payment.DeductionTypeSubscription
+		if o.SubscriptionSnapshot != nil {
+			repo, ok := s.subscriptionSvc.userSubRepo.(SubscriptionPackageRepository)
+			if !ok {
+				return &RefundResult{Warning: "subscription package repository is unavailable"}
+			}
+			sub, err := repo.GetPackageByOrder(ctx, o.ID)
+			if err != nil {
+				if !force {
+					return &RefundResult{Warning: "cannot find the package purchased by this order", RequireForce: true}
+				}
+				return nil
+			}
+			p.SubscriptionID = sub.ID
+			p.PackagePriorStatus = sub.Status
+			return nil
+		}
 		if o.SubscriptionGroupID != nil && o.SubscriptionDays != nil {
 			p.SubDaysToDeduct = *o.SubscriptionDays
 			sub, err := s.subscriptionSvc.GetActiveSubscription(ctx, o.UserID, *o.SubscriptionGroupID)
-			if err == nil && sub != nil {
+			if err == nil && sub != nil && sub.PackageSnapshot == nil {
 				p.SubscriptionID = sub.ID
 			} else if !force {
 				return &RefundResult{Success: false, Warning: "cannot find active subscription for deduction, use force", RequireForce: true}
@@ -358,6 +374,12 @@ func (s *PaymentService) ExecuteRefund(ctx context.Context, p *RefundPlan) (*Ref
 		} else {
 			slog.Warn("skipping balance deduction on retry (previous rollback failed)", "orderID", p.OrderID)
 			p.BalanceToDeduct = 0
+		}
+	}
+	if p.PackagePriorStatus != "" {
+		if err := s.subscriptionSvc.userSubRepo.(SubscriptionPackageRepository).SetPackageStatus(ctx, p.SubscriptionID, p.PackagePriorStatus, SubscriptionStatusRefunding); err != nil {
+			s.restoreStatus(ctx, p)
+			return nil, err
 		}
 	}
 	if p.DeductionType == payment.DeductionTypeSubscription && p.SubDaysToDeduct > 0 && p.SubscriptionID > 0 {
@@ -454,7 +476,8 @@ func (s *PaymentService) finishRefund(ctx context.Context, p *RefundPlan, resp *
 	switch strings.TrimSpace(resp.Status) {
 	case payment.ProviderStatusSuccess, payment.ProviderStatusRefunded:
 		result, err := s.markRefundOk(ctx, p)
-		if err == nil || s.lottery == nil || p.Order.OrderType != payment.OrderTypeBalance {
+		needsReconciliation := p.PackagePriorStatus != "" || (s.lottery != nil && p.Order.OrderType == payment.OrderTypeBalance)
+		if err == nil || !needsReconciliation {
 			return result, err
 		}
 		// The gateway has already refunded. Preserve the held deduction and
@@ -604,6 +627,9 @@ func (s *PaymentService) applyRefundFinalDeduction(ctx context.Context, p *Refun
 		// 进入 pending 时扣减已保留，终态成功无需再扣。
 		return nil
 	}
+	if p.PackagePriorStatus != "" {
+		return s.subscriptionSvc.userSubRepo.(SubscriptionPackageRepository).SetPackageStatus(ctx, p.SubscriptionID, p.PackagePriorStatus, SubscriptionStatusRefunding)
+	}
 	if p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
 		deducted, err := s.deductAvailableBalance(ctx, p.Order.UserID, p.BalanceToDeduct)
 		if err != nil {
@@ -706,6 +732,9 @@ func (s *PaymentService) finalizeRefundFailedTx(ctx context.Context, p *RefundPl
 
 // returnHeldRefundDeduction 归还进入 REFUND_PENDING 时保留的扣减；ctx 携带事务时随事务提交或回滚。
 func (s *PaymentService) returnHeldRefundDeduction(ctx context.Context, p *RefundPlan) error {
+	if p.PackagePriorStatus != "" {
+		return s.restoreRefundPackage(ctx, p)
+	}
 	if p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
 		if err := s.userRepo.UpdateBalance(ctx, p.Order.UserID, p.BalanceToDeduct); err != nil {
 			return fmt.Errorf("return held balance deduction: %w", err)
@@ -744,6 +773,7 @@ func createPaymentAuditLogTx(ctx context.Context, client *dbent.Client, oid int6
 // refundPendingAuditDetail 记录在 REFUND_PENDING 审计日志中。DeductionHeld 为 true 表示
 // 进入 pending 时扣减被保留；旧记录没有该字段，扣减已在 pending 时归还（DeductionRollbackOK）。
 type refundPendingAuditDetail struct {
+	PackagePriorStatus  string  `json:"packagePriorStatus,omitempty"`
 	RefundID            string  `json:"refundID"`
 	RefundAmount        float64 `json:"refundAmount"`
 	Reason              string  `json:"reason"`
@@ -760,6 +790,7 @@ type refundPendingAuditDetail struct {
 }
 
 func (d refundPendingAuditDetail) applyTo(p *RefundPlan) {
+	p.PackagePriorStatus = d.PackagePriorStatus
 	p.deductionHeld = true
 	p.DeductionType = d.DeductionType
 	if p.DeductionType == "" {
@@ -826,7 +857,7 @@ func (s *PaymentService) handleGwFail(ctx context.Context, p *RefundPlan, gErr e
 }
 
 func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*RefundResult, error) {
-	if s.lottery != nil {
+	if s.lottery != nil || p.PackagePriorStatus != "" {
 		tx, err := s.entClient.Tx(ctx)
 		if err != nil {
 			return nil, err
@@ -855,6 +886,11 @@ func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*Refu
 }
 
 func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Client, p *RefundPlan) (*RefundResult, error) {
+	if p.PackagePriorStatus != "" {
+		if err := s.subscriptionSvc.userSubRepo.(SubscriptionPackageRepository).SetPackageStatus(ctx, p.SubscriptionID, SubscriptionStatusRefunding, SubscriptionStatusRefunded); err != nil {
+			return nil, err
+		}
+	}
 	fs := OrderStatusRefunded
 	if p.RefundAmount < p.Order.Amount {
 		fs = OrderStatusPartiallyRefunded
@@ -889,6 +925,7 @@ func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Clien
 // 订单状态与审计记录同事务写入，确保终态收敛时能读到保留的扣减。
 func (s *PaymentService) markRefundPending(ctx context.Context, p *RefundPlan, resp *payment.RefundResponse) (_ *RefundResult, err error) {
 	detail, err := json.Marshal(refundPendingAuditDetail{
+		PackagePriorStatus:  p.PackagePriorStatus,
 		RefundID:            refundResponseID(resp),
 		RefundAmount:        p.RefundAmount,
 		Reason:              p.Reason,
@@ -948,6 +985,13 @@ func refundResponseID(resp *payment.RefundResponse) string {
 }
 
 func (s *PaymentService) RollbackRefund(ctx context.Context, p *RefundPlan, gErr error) bool {
+	if p.PackagePriorStatus != "" {
+		if err := s.restoreRefundPackage(ctx, p); err != nil {
+			s.writeAuditLog(ctx, p.OrderID, "REFUND_ROLLBACK_FAILED", "admin", map[string]any{"subscriptionID": p.SubscriptionID, "detail": psErrMsg(err)})
+			return false
+		}
+		return true
+	}
 	if p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
 		if err := s.userRepo.UpdateBalance(ctx, p.Order.UserID, p.BalanceToDeduct); err != nil {
 			slog.Error("[CRITICAL] rollback failed", "orderID", p.OrderID, "amount", p.BalanceToDeduct, "error", err)
@@ -972,6 +1016,16 @@ func (s *PaymentService) RollbackRefund(ctx context.Context, p *RefundPlan, gErr
 		}
 	}
 	return true
+}
+
+func (s *PaymentService) restoreRefundPackage(ctx context.Context, p *RefundPlan) error {
+	status := p.PackagePriorStatus
+	if status == SubscriptionStatusActive {
+		// A successor may have started during the provider call. Requeue the
+		// original record, preserving its existing start and expiry timestamps.
+		status = SubscriptionStatusQueued
+	}
+	return s.subscriptionSvc.userSubRepo.(SubscriptionPackageRepository).SetPackageStatus(ctx, p.SubscriptionID, SubscriptionStatusRefunding, status)
 }
 
 func (s *PaymentService) restoreStatus(ctx context.Context, p *RefundPlan) {

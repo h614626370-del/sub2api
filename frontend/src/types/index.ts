@@ -2540,11 +2540,23 @@ export interface ChangePasswordRequest {
 // ==================== User Subscription Types ====================
 
 export interface UserSubscription {
+  package_snapshot?: {
+    plan_id: number
+    name: string
+    description: string
+    group_name: string
+    price: number
+    currency: string
+    validity_days: number
+    total_quota_usd: number | null
+  }
+  total_usage_usd?: number
+  purchase_order_id?: number
   id: number
   user_id: number
   group_id: number
-  status: 'active' | 'expired' | 'revoked' | 'suspended'
-  starts_at: string
+  status: 'active' | 'expired' | 'revoked' | 'suspended' | 'queued' | 'exhausted' | 'refunding' | 'refunded'
+  starts_at?: string
   daily_usage_usd: number
   weekly_usage_usd: number
   monthly_usage_usd: number
@@ -2554,7 +2566,7 @@ export interface UserSubscription {
   created_at: string
   updated_at: string
   revoked_at?: string | null
-  expires_at: string | null
+  expires_at?: string | null
   user?: User
   group?: Group
 }
@@ -2570,6 +2582,7 @@ export interface UsageWindowProgress {
 }
 
 export interface SubscriptionProgress {
+  total?: UsageWindowProgress
   id: number
   group_name: string
   expires_at: string

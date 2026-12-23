@@ -1309,6 +1309,51 @@ func TestAPIKeyAuthTouchesLastUsedInStandardMode(t *testing.T) {
 	require.Equal(t, 1, touchCalls)
 }
 
+func TestAPIKeyAuthRejectsUnusableKeyBeforeLoadingQueuedSubscription(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		name    string
+		expired bool
+		used    float64
+		want    int
+	}{
+		{name: "expired", expired: true, want: http.StatusForbidden},
+		{name: "quota exhausted", used: 1, want: http.StatusTooManyRequests},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			group := &service.Group{ID: 42, Status: service.StatusActive, Hydrated: true,
+				SubscriptionType: service.SubscriptionTypeSubscription}
+			user := &service.User{ID: 7, Role: service.RoleUser, Status: service.StatusActive}
+			key := &service.APIKey{ID: 100, UserID: user.ID, Key: "queue-admission-test",
+				Status: service.StatusActive, User: user, GroupID: &group.ID, Group: group,
+				Quota: 1, QuotaUsed: tc.used}
+			if tc.expired {
+				expiredAt := time.Now().Add(-time.Hour)
+				key.ExpiresAt = &expiredAt
+			}
+			keyRepo := &stubApiKeyRepo{getByKey: func(context.Context, string) (*service.APIKey, error) {
+				return key, nil
+			}}
+			calls := 0
+			subRepo := &stubUserSubscriptionRepo{getActive: func(context.Context, int64, int64) (*service.UserSubscription, error) {
+				calls++
+				return nil, service.ErrSubscriptionNotFound
+			}}
+			cfg := &config.Config{RunMode: config.RunModeStandard}
+			keys := service.NewAPIKeyService(keyRepo, nil, nil, nil, nil, nil, cfg)
+			subscriptions := service.NewSubscriptionService(nil, subRepo, nil, nil, cfg)
+			t.Cleanup(subscriptions.Stop)
+			router := newAuthTestRouter(keys, subscriptions, cfg)
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodGet, "/t", nil)
+			request.Header.Set("x-api-key", key.Key)
+			router.ServeHTTP(recorder, request)
+			require.Equal(t, tc.want, recorder.Code)
+			require.Zero(t, calls)
+		})
+	}
+}
+
 func TestAPIKeyAuthBillingInfoSkipsBillingAndSideEffects(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

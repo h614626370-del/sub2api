@@ -17,6 +17,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/paymentauditlog"
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
 	"github.com/Wei-Shaw/sub2api/ent/predicate"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/servertiming"
@@ -736,7 +737,10 @@ func (s *PaymentService) sendSubscriptionPurchaseSuccessNotification(ctx context
 				variables["subscription_group"] = group.Name
 			}
 		}
-		if s.subscriptionSvc != nil {
+		if o.SubscriptionSnapshot != nil {
+			variables["subscription_group"] = o.SubscriptionSnapshot.GroupName
+			variables["expiry_time"] = "排队中，开始使用时计算有效期"
+		} else if s.subscriptionSvc != nil {
 			if sub, err := s.subscriptionSvc.GetActiveSubscription(ctx, o.UserID, *o.SubscriptionGroupID); err == nil && sub != nil {
 				variables["expiry_time"] = sub.ExpiresAt.Format("2006-01-02 15:04")
 			}
@@ -825,13 +829,71 @@ func (s *PaymentService) ensurePaymentSubscriptionAssigned(ctx context.Context, 
 
 	txCtx := dbent.NewTxContext(ctx, tx)
 	txClient := tx.Client()
+	if repo, ok := s.subscriptionSvc.userSubRepo.(SubscriptionPackageRepository); ok {
+		if err := repo.WithSubscriptionQueueLock(txCtx, o.UserID, groupID, func(context.Context) error { return nil }); err != nil {
+			return err
+		}
+	}
 	alreadyAssigned, err := hasPaymentSubscriptionAssignmentAudit(txCtx, txClient, o.ID)
 	if err != nil {
 		return fmt.Errorf("check subscription assignment audit: %w", err)
 	}
 
 	recoveredFromNote := false
-	if !alreadyAssigned {
+	if !alreadyAssigned && o.SubscriptionSnapshot == nil {
+		if repo, ok := s.subscriptionSvc.userSubRepo.(SubscriptionPackageRepository); ok {
+			hasPackages, err := repo.HasPackageHistory(txCtx, o.UserID, groupID)
+			if err != nil {
+				return err
+			}
+			if hasPackages {
+				group, err := txClient.Group.Get(txCtx, groupID)
+				if err != nil {
+					return err
+				}
+				// Older pending orders have no purchase snapshot. Preserve their
+				// recorded term and amount while queuing beside existing packages.
+				totalQuota := group.MonthlyLimitUsd
+				if totalQuota != nil && *totalQuota <= 0 {
+					totalQuota = nil
+				}
+				snapshot := &domain.SubscriptionPackageSnapshot{
+					Name: group.Name, GroupName: group.Name, Price: o.Amount,
+					Currency: PaymentOrderCurrency(o), ValidityDays: days, TotalQuotaUSD: totalQuota,
+				}
+				if o.PlanID != nil {
+					snapshot.PlanID = *o.PlanID
+				}
+				if _, err := txClient.PaymentOrder.UpdateOneID(o.ID).SetSubscriptionSnapshot(snapshot).Save(txCtx); err != nil {
+					return err
+				}
+				o.SubscriptionSnapshot = snapshot
+			}
+		}
+	}
+	if !alreadyAssigned && o.SubscriptionSnapshot != nil {
+		repo, ok := s.subscriptionSvc.userSubRepo.(SubscriptionPackageRepository)
+		if !ok {
+			return errors.New("subscription package repository is unavailable")
+		}
+		purchasedAt := o.CreatedAt
+		if o.PaidAt != nil {
+			purchasedAt = *o.PaidAt
+		}
+		if _, err := repo.EnqueuePackage(txCtx, &SubscriptionPackageInput{
+			UserID: o.UserID, GroupID: groupID, OrderID: &o.ID,
+			Snapshot: o.SubscriptionSnapshot, Notes: paymentSubscriptionOrderNote(o.ID),
+			PurchasedAt: purchasedAt,
+		}); err != nil {
+			return fmt.Errorf("enqueue subscription package: %w", err)
+		}
+		if _, err := txClient.PaymentAuditLog.Create().
+			SetOrderID(strconv.FormatInt(o.ID, 10)).
+			SetAction("SUBSCRIPTION_ASSIGNED").SetDetail(`{"mode":"queue"}`).
+			SetOperator("system").Save(txCtx); err != nil {
+			return err
+		}
+	} else if !alreadyAssigned {
 		renewalMode, normalizeErr := NormalizeSubscriptionRenewalMode(o.SubscriptionRenewalMode)
 		if normalizeErr != nil {
 			return fmt.Errorf("normalize subscription renewal mode: %w", normalizeErr)

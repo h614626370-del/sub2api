@@ -1340,6 +1340,16 @@ func SubscriptionDaysNotNil() predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldNotNull(FieldSubscriptionDays))
 }
 
+// SubscriptionSnapshotIsNil applies the IsNil predicate on the "subscription_snapshot" field.
+func SubscriptionSnapshotIsNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIsNull(FieldSubscriptionSnapshot))
+}
+
+// SubscriptionSnapshotNotNil applies the NotNil predicate on the "subscription_snapshot" field.
+func SubscriptionSnapshotNotNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotNull(FieldSubscriptionSnapshot))
+}
+
 // SubscriptionRenewalModeEQ applies the EQ predicate on the "subscription_renewal_mode" field.
 func SubscriptionRenewalModeEQ(v string) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldSubscriptionRenewalMode, v))

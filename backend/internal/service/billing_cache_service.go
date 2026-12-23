@@ -858,13 +858,13 @@ func (s *BillingCacheService) ReserveFixedCharge(ctx context.Context, user *User
 		return nil, err
 	}
 	var subscriptionPending, apiKeyPending float64
-	if subscriptionBill && (group.HasDailyLimit() || group.HasWeeklyLimit() || group.HasMonthlyLimit()) {
+	if subscriptionBill && subscription.PackageSnapshot == nil && (group.HasDailyLimit() || group.HasWeeklyLimit() || group.HasMonthlyLimit()) {
 		res, subscriptionPending = s.reserveInflightScope(ctx, res, user.ID, inflightSubscriptionScope(subscription.ID), amount)
 	}
 	if apiKey != nil && (apiKey.Quota > 0 || apiKey.HasRateLimits()) {
 		res, apiKeyPending = s.reserveInflightScope(ctx, res, user.ID, inflightAPIKeyScope(apiKey.ID), amount)
 	}
-	if subscriptionBill {
+	if subscriptionBill && subscription.PackageSnapshot == nil {
 		err = s.checkFixedChargeSubscription(ctx, user.ID, group, amount+subscriptionPending)
 	}
 	if err == nil && apiKey != nil {
@@ -1121,6 +1121,24 @@ func (s *BillingCacheService) checkBalanceEligibility(ctx context.Context, user 
 
 // checkSubscriptionEligibility 检查订阅模式资格
 func (s *BillingCacheService) checkSubscriptionEligibility(ctx context.Context, userID int64, group *Group, subscription *UserSubscription) error {
+	if subscription.QueueAdmission {
+		// Admission already selected this exact record against authoritative
+		// usage. Other admitted requests may finish and hand over in the meantime.
+		return nil
+	}
+	if subscription.PackageSnapshot != nil && s.subRepo != nil {
+		fresh, err := s.subRepo.GetByID(ctx, subscription.ID)
+		if err != nil {
+			return ErrBillingServiceUnavailable.WithCause(err)
+		}
+		if !fresh.IsActive() {
+			return ErrSubscriptionInvalid
+		}
+		if !fresh.CheckMonthlyLimit(group, 0) {
+			return ErrTotalLimitExceeded
+		}
+		return nil
+	}
 	// 获取订阅缓存数据
 	subData, err := s.GetSubscriptionStatus(ctx, userID, group.ID)
 	if err != nil {

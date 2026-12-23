@@ -39,8 +39,10 @@ func (UserSubscription) Fields() []ent.Field {
 		field.Int64("group_id"),
 
 		field.Time("starts_at").
+			Optional().
 			SchemaType(map[string]string{dialect.Postgres: "timestamptz"}),
 		field.Time("expires_at").
+			Optional().
 			SchemaType(map[string]string{dialect.Postgres: "timestamptz"}),
 		field.String("status").
 			MaxLen(20).
@@ -68,6 +70,13 @@ func (UserSubscription) Fields() []ent.Field {
 		field.Float("monthly_usage_usd").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,10)"}).
 			Default(0),
+		field.JSON("package_snapshot", &domain.SubscriptionPackageSnapshot{}).
+			Optional().
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}),
+		field.Float("total_usage_usd").
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,10)"}).
+			Default(0),
+		field.Int64("purchase_order_id").Optional().Nillable(),
 
 		field.Int64("assigned_by").
 			Optional().

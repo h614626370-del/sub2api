@@ -314,6 +314,7 @@ func (h *PaymentHandler) ListPlans(c *gin.Context) {
 }
 
 type AdminSubscriptionPlanResult struct {
+	TotalQuotaUSD   *float64  `json:"total_quota_usd"`
 	ID              int64     `json:"id"`
 	GroupID         int64     `json:"group_id"`
 	GroupPlatform   string    `json:"group_platform,omitempty"`
@@ -360,6 +361,7 @@ func adminSubscriptionPlansForResponse(plans []*dbent.SubscriptionPlan, groupInf
 			Price:           p.Price,
 			OriginalPrice:   p.OriginalPrice,
 			Currency:        p.Currency,
+			TotalQuotaUSD:   p.TotalQuotaUsd,
 			ValidityDays:    p.ValidityDays,
 			ValidityUnit:    p.ValidityUnit,
 			Features:        p.Features,

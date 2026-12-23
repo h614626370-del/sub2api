@@ -14,6 +14,7 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
 	"github.com/Wei-Shaw/sub2api/internal/coupon"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	"github.com/Wei-Shaw/sub2api/internal/payment/provider"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -405,10 +406,24 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		b.SetProviderSnapshot(providerSnapshot)
 	}
 	if plan != nil {
+		group, err := tx.Group.Get(ctx, plan.GroupID)
+		if err != nil {
+			return nil, err
+		}
+		snapshot := &domain.SubscriptionPackageSnapshot{
+			PlanID: plan.ID, Name: plan.Name, Description: plan.Description,
+			GroupName: group.Name, Price: plan.Price, Currency: plan.Currency,
+			ValidityDays:  psComputeValidityDays(plan.ValidityDays, plan.ValidityUnit),
+			TotalQuotaUSD: plan.TotalQuotaUsd,
+		}
+		if snapshot.ValidityDays <= 0 || snapshot.ValidityDays > MaxValidityDays {
+			return nil, infraerrors.BadRequest("INVALID_PACKAGE_VALIDITY", "package validity is out of range")
+		}
 		b.SetPlanID(plan.ID).
 			SetSubscriptionGroupID(plan.GroupID).
 			SetSubscriptionDays(psComputeValidityDays(plan.ValidityDays, plan.ValidityUnit)).
-			SetSubscriptionRenewalMode(req.RenewalMode)
+			SetSubscriptionRenewalMode(string(SubscriptionRenewalModeQueue)).
+			SetSubscriptionSnapshot(snapshot)
 	}
 	order, err := b.Save(ctx)
 	if err != nil {

@@ -37,6 +37,9 @@
         <template #cell-validity_days="{ value, row }">
           <span class="text-sm">{{ value }} {{ t('payment.admin.' + (row.validity_unit || 'days')) }}</span>
         </template>
+        <template #cell-total_quota_usd="{ value }">
+          <span class="text-sm">{{ value == null ? t('payment.planCard.unlimited') : `$${value.toFixed(2)}` }}</span>
+        </template>
         <template #cell-for_sale="{ value, row }">
           <button
             type="button"
@@ -147,6 +150,7 @@ const planColumns = computed((): Column[] => [
   { key: 'name', label: t('payment.admin.planName') },
   { key: 'group_id', label: t('payment.admin.group') },
   { key: 'price', label: t('payment.admin.price') },
+  { key: 'total_quota_usd', label: t('userSubscriptions.totalQuota') },
   { key: 'validity_days', label: t('payment.admin.validity') },
   { key: 'for_sale', label: t('payment.admin.forSale') },
   { key: 'sort_order', label: t('payment.admin.sortOrder') },

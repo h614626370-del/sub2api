@@ -2303,6 +2303,14 @@ func (h *GatewayHandler) buildUsageUnrestrictedResponse(c *gin.Context, ctx cont
 				"weekly_window_start": subscription.WeeklyWindowStart,
 				"expires_at":          subscription.ExpiresAt,
 			}
+			if subscription.PackageSnapshot != nil {
+				resp["planName"] = subscription.PackageSnapshot.Name
+				resp["subscription"] = gin.H{
+					"total_quota_usd": subscription.PackageSnapshot.TotalQuotaUSD,
+					"total_usage_usd": subscription.TotalUsageUSD,
+					"expires_at":      subscription.ExpiresAt,
+				}
+			}
 		}
 
 		return resp, nil
@@ -2330,6 +2338,12 @@ func (h *GatewayHandler) buildUsageUnrestrictedResponse(c *gin.Context, ctx cont
 // 1. 如果日/周/月任一限额达到100%，返回0
 // 2. 否则返回所有已配置周期中剩余额度的最小值
 func (h *GatewayHandler) calculateSubscriptionRemaining(group *service.Group, sub *service.UserSubscription) float64 {
+	if sub.PackageSnapshot != nil {
+		if sub.PackageSnapshot.TotalQuotaUSD == nil {
+			return -1
+		}
+		return max(0, *sub.PackageSnapshot.TotalQuotaUSD-sub.TotalUsageUSD)
+	}
 	var remainingValues []float64
 
 	// 检查日限额

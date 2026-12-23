@@ -209,14 +209,17 @@ func (s *APIKeyService) ModelListingGroups(ctx context.Context, key *APIKey, acc
 				return nil, infraerrors.ServiceUnavailable("MODEL_LISTING_UNAVAILABLE", "Subscription authorization is unavailable")
 			}
 			sub, err := s.userSubRepo.GetActiveByUserIDAndGroupID(ctx, key.UserID, id)
-			if errors.Is(err, ErrSubscriptionNotFound) || errors.Is(err, ErrSubscriptionExpired) {
-				continue
-			}
-			if err != nil {
+			if err != nil && !errors.Is(err, ErrSubscriptionNotFound) && !errors.Is(err, ErrSubscriptionExpired) {
 				return nil, err
 			}
 			if sub == nil || !sub.IsActive() {
-				continue
+				waiting, err := hasWaitingPackage(ctx, s.userSubRepo, key.UserID, id)
+				if err != nil {
+					return nil, err
+				}
+				if !waiting {
+					continue
+				}
 			}
 		} else if !key.User.CanBindGroup(id, group.IsExclusive) {
 			continue
@@ -276,15 +279,30 @@ func (s *APIKeyService) SelectRequestGroup(ctx context.Context, key *APIKey, mod
 				if !errors.Is(subErr, ErrSubscriptionNotFound) && !errors.Is(subErr, ErrSubscriptionExpired) {
 					return nil, subErr
 				}
-				continue
+				waiting, err := hasWaitingPackage(ctx, s.userSubRepo, key.UserID, id)
+				if err != nil {
+					return nil, err
+				}
+				if !waiting {
+					continue
+				}
 			}
-			if checkBilling && subscriptions != nil {
+			if checkBilling && subscriptions != nil && sub != nil {
 				// Validation adjusts expired windows in memory; normal auth performs
 				// authoritative maintenance after the group is selected.
 				copySub := *sub
 				if _, subErr := subscriptions.ValidateAndCheckLimits(&copySub, group); subErr != nil {
-					lastErr = subErr
-					continue
+					waiting := false
+					if copySub.QueueExhaustedAt(now) || !copySub.ExpiresAt.After(now) {
+						waiting, err = hasWaitingPackage(ctx, s.userSubRepo, key.UserID, id)
+						if err != nil {
+							return nil, err
+						}
+					}
+					if !waiting {
+						lastErr = subErr
+						continue
+					}
 				}
 			}
 		} else {

@@ -160,6 +160,33 @@ func (_u *SubscriptionPlanUpdate) AddValidityDays(v int) *SubscriptionPlanUpdate
 	return _u
 }
 
+// SetTotalQuotaUsd sets the "total_quota_usd" field.
+func (_u *SubscriptionPlanUpdate) SetTotalQuotaUsd(v float64) *SubscriptionPlanUpdate {
+	_u.mutation.ResetTotalQuotaUsd()
+	_u.mutation.SetTotalQuotaUsd(v)
+	return _u
+}
+
+// SetNillableTotalQuotaUsd sets the "total_quota_usd" field if the given value is not nil.
+func (_u *SubscriptionPlanUpdate) SetNillableTotalQuotaUsd(v *float64) *SubscriptionPlanUpdate {
+	if v != nil {
+		_u.SetTotalQuotaUsd(*v)
+	}
+	return _u
+}
+
+// AddTotalQuotaUsd adds value to the "total_quota_usd" field.
+func (_u *SubscriptionPlanUpdate) AddTotalQuotaUsd(v float64) *SubscriptionPlanUpdate {
+	_u.mutation.AddTotalQuotaUsd(v)
+	return _u
+}
+
+// ClearTotalQuotaUsd clears the value of the "total_quota_usd" field.
+func (_u *SubscriptionPlanUpdate) ClearTotalQuotaUsd() *SubscriptionPlanUpdate {
+	_u.mutation.ClearTotalQuotaUsd()
+	return _u
+}
+
 // SetValidityUnit sets the "validity_unit" field.
 func (_u *SubscriptionPlanUpdate) SetValidityUnit(v string) *SubscriptionPlanUpdate {
 	_u.mutation.SetValidityUnit(v)
@@ -357,6 +384,15 @@ func (_u *SubscriptionPlanUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.AddedValidityDays(); ok {
 		_spec.AddField(subscriptionplan.FieldValidityDays, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.TotalQuotaUsd(); ok {
+		_spec.SetField(subscriptionplan.FieldTotalQuotaUsd, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedTotalQuotaUsd(); ok {
+		_spec.AddField(subscriptionplan.FieldTotalQuotaUsd, field.TypeFloat64, value)
+	}
+	if _u.mutation.TotalQuotaUsdCleared() {
+		_spec.ClearField(subscriptionplan.FieldTotalQuotaUsd, field.TypeFloat64)
+	}
 	if value, ok := _u.mutation.ValidityUnit(); ok {
 		_spec.SetField(subscriptionplan.FieldValidityUnit, field.TypeString, value)
 	}
@@ -527,6 +563,33 @@ func (_u *SubscriptionPlanUpdateOne) SetNillableValidityDays(v *int) *Subscripti
 // AddValidityDays adds value to the "validity_days" field.
 func (_u *SubscriptionPlanUpdateOne) AddValidityDays(v int) *SubscriptionPlanUpdateOne {
 	_u.mutation.AddValidityDays(v)
+	return _u
+}
+
+// SetTotalQuotaUsd sets the "total_quota_usd" field.
+func (_u *SubscriptionPlanUpdateOne) SetTotalQuotaUsd(v float64) *SubscriptionPlanUpdateOne {
+	_u.mutation.ResetTotalQuotaUsd()
+	_u.mutation.SetTotalQuotaUsd(v)
+	return _u
+}
+
+// SetNillableTotalQuotaUsd sets the "total_quota_usd" field if the given value is not nil.
+func (_u *SubscriptionPlanUpdateOne) SetNillableTotalQuotaUsd(v *float64) *SubscriptionPlanUpdateOne {
+	if v != nil {
+		_u.SetTotalQuotaUsd(*v)
+	}
+	return _u
+}
+
+// AddTotalQuotaUsd adds value to the "total_quota_usd" field.
+func (_u *SubscriptionPlanUpdateOne) AddTotalQuotaUsd(v float64) *SubscriptionPlanUpdateOne {
+	_u.mutation.AddTotalQuotaUsd(v)
+	return _u
+}
+
+// ClearTotalQuotaUsd clears the value of the "total_quota_usd" field.
+func (_u *SubscriptionPlanUpdateOne) ClearTotalQuotaUsd() *SubscriptionPlanUpdateOne {
+	_u.mutation.ClearTotalQuotaUsd()
 	return _u
 }
 
@@ -756,6 +819,15 @@ func (_u *SubscriptionPlanUpdateOne) sqlSave(ctx context.Context) (_node *Subscr
 	}
 	if value, ok := _u.mutation.AddedValidityDays(); ok {
 		_spec.AddField(subscriptionplan.FieldValidityDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TotalQuotaUsd(); ok {
+		_spec.SetField(subscriptionplan.FieldTotalQuotaUsd, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedTotalQuotaUsd(); ok {
+		_spec.AddField(subscriptionplan.FieldTotalQuotaUsd, field.TypeFloat64, value)
+	}
+	if _u.mutation.TotalQuotaUsdCleared() {
+		_spec.ClearField(subscriptionplan.FieldTotalQuotaUsd, field.TypeFloat64)
 	}
 	if value, ok := _u.mutation.ValidityUnit(); ok {
 		_spec.SetField(subscriptionplan.FieldValidityUnit, field.TypeString, value)

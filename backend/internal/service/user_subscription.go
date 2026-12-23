@@ -3,6 +3,7 @@ package service
 import (
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 )
 
@@ -13,9 +14,14 @@ type UserSubscription struct {
 	UserID  int64
 	GroupID int64
 
-	StartsAt  time.Time
-	ExpiresAt time.Time
-	Status    string
+	StartsAt        time.Time
+	ExpiresAt       time.Time
+	Status          string
+	PackageSnapshot *domain.SubscriptionPackageSnapshot
+	TotalUsageUSD   float64
+	PurchaseOrderID *int64
+	// QueueAdmission binds a successfully admitted request to this record.
+	QueueAdmission bool
 
 	DailyWindowStart   *time.Time
 	WeeklyWindowStart  *time.Time
@@ -115,6 +121,9 @@ func (s *UserSubscription) canAutomaticallyResetDailyAt(now time.Time) bool {
 // 的窗口起点落在更早的日历日，就允许推进到今天 0 点。手动重置、激活等写入的任何
 // 非 0 点锚点都会在下一个 0 点被拉回日历日边界，不会永久漂移刷新时刻。
 func (s *UserSubscription) automaticDailyWindowStartAt(now time.Time) (time.Time, bool) {
+	if s.PackageSnapshot != nil {
+		return time.Time{}, false
+	}
 	if s.DailyWindowStart == nil {
 		return time.Time{}, false
 	}
@@ -157,6 +166,9 @@ func (s *UserSubscription) windowResetAnchor(previous time.Time) time.Time {
 // 窗口从锚点按整数个 period 步进，且不越过订阅到期时间，避免最后一个不完整
 // 周期重复发放额度（issue #5051）。日窗口不走此函数，见 automaticDailyWindowStartAt。
 func (s *UserSubscription) automaticWindowStartAt(previous *time.Time, period time.Duration, now time.Time) (time.Time, bool) {
+	if s.PackageSnapshot != nil {
+		return time.Time{}, false
+	}
 	if previous == nil {
 		return time.Time{}, false
 	}
@@ -205,6 +217,9 @@ func (s *UserSubscription) MonthlyResetTime() *time.Time {
 }
 
 func (s *UserSubscription) CheckDailyLimit(group *Group, additionalCost float64) bool {
+	if s.PackageSnapshot != nil {
+		return true
+	}
 	if !group.HasDailyLimit() {
 		return true
 	}
@@ -215,6 +230,9 @@ func (s *UserSubscription) CheckDailyLimit(group *Group, additionalCost float64)
 }
 
 func (s *UserSubscription) CheckWeeklyLimit(group *Group, additionalCost float64) bool {
+	if s.PackageSnapshot != nil {
+		return true
+	}
 	if !group.HasWeeklyLimit() {
 		return true
 	}
@@ -225,6 +243,10 @@ func (s *UserSubscription) CheckWeeklyLimit(group *Group, additionalCost float64
 }
 
 func (s *UserSubscription) CheckMonthlyLimit(group *Group, additionalCost float64) bool {
+	if s.PackageSnapshot != nil {
+		limit := s.PackageSnapshot.TotalQuotaUSD
+		return limit == nil || s.TotalUsageUSD < *limit
+	}
 	if !group.HasMonthlyLimit() {
 		return true
 	}
@@ -239,4 +261,20 @@ func (s *UserSubscription) CheckAllLimits(group *Group, additionalCost float64) 
 	weekly = s.CheckWeeklyLimit(group, additionalCost)
 	monthly = s.CheckMonthlyLimit(group, additionalCost)
 	return
+}
+
+// QueueExhaustedAt preserves future legacy monthly resets until the final window.
+func (s *UserSubscription) QueueExhaustedAt(now time.Time) bool {
+	if s.PackageSnapshot != nil {
+		limit := s.PackageSnapshot.TotalQuotaUSD
+		return limit != nil && s.TotalUsageUSD >= *limit
+	}
+	if s.Group == nil || !s.Group.HasMonthlyLimit() {
+		return false
+	}
+	next := s.MonthlyResetTime()
+	if next == nil || next.Before(s.ExpiresAt) {
+		return false
+	}
+	return !s.CheckMonthlyLimit(s.Group, 0)
 }

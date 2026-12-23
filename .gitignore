@@ -135,6 +135,7 @@ deploy/docker-compose.override.yml
 vite.config.js
 user-traffic-pending/
 docs/*
+!docs/subscription-package-queue.md
 !docs/tutorials.md
 !docs/homepage.md
 !docs/ops-alert-error-report.md

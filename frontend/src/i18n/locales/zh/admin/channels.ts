@@ -950,6 +950,7 @@ export default {
       validityDaysRequired: '请输入有效的天数（至少1天）',
       revokeConfirm: "确定要撤销 '{user}' 的订阅吗？可稍后在已撤销列表中恢复。",
       restoreConfirm: "确定要恢复 '{user}' 的订阅吗？如果原订阅已过期，恢复后将显示为已过期。",
+      restorePackageConfirm: "确定要恢复 '{user}' 的套餐吗？恢复后重新排队，已开始使用的套餐保留原到期时间。已到期或用完的套餐会在下次请求时跳过。",
       guide: {
         title: '订阅管理教程',
         subtitle: '订阅模式允许你按时间周期为用户分配使用额度，支持日/周/月配额限制。按照以下步骤即可完成配置。',

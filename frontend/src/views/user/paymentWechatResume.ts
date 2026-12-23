@@ -45,7 +45,7 @@ export function parseWechatResumeRoute(
     ? 'subscription'
     : 'balance'
   const rawRenewalMode = readQueryString(query, 'renewal_mode')
-  const renewalMode = rawRenewalMode === 'extend' ? 'extend' : 'restart'
+  const renewalMode = rawRenewalMode === 'extend' ? 'extend' : rawRenewalMode === 'queue' ? 'queue' : 'restart'
 
   if (wechatResumeToken) {
     return {

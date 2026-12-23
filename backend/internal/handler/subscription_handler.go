@@ -11,17 +11,20 @@ import (
 
 // SubscriptionSummaryItem represents a subscription item in summary
 type SubscriptionSummaryItem struct {
-	ID              int64   `json:"id"`
-	GroupID         int64   `json:"group_id"`
-	GroupName       string  `json:"group_name"`
-	Status          string  `json:"status"`
-	DailyUsedUSD    float64 `json:"daily_used_usd,omitempty"`
-	DailyLimitUSD   float64 `json:"daily_limit_usd,omitempty"`
-	WeeklyUsedUSD   float64 `json:"weekly_used_usd,omitempty"`
-	WeeklyLimitUSD  float64 `json:"weekly_limit_usd,omitempty"`
-	MonthlyUsedUSD  float64 `json:"monthly_used_usd,omitempty"`
-	MonthlyLimitUSD float64 `json:"monthly_limit_usd,omitempty"`
-	ExpiresAt       *string `json:"expires_at,omitempty"`
+	ID              int64    `json:"id"`
+	GroupID         int64    `json:"group_id"`
+	GroupName       string   `json:"group_name"`
+	Status          string   `json:"status"`
+	DailyUsedUSD    float64  `json:"daily_used_usd,omitempty"`
+	DailyLimitUSD   float64  `json:"daily_limit_usd,omitempty"`
+	WeeklyUsedUSD   float64  `json:"weekly_used_usd,omitempty"`
+	WeeklyLimitUSD  float64  `json:"weekly_limit_usd,omitempty"`
+	MonthlyUsedUSD  float64  `json:"monthly_used_usd,omitempty"`
+	MonthlyLimitUSD float64  `json:"monthly_limit_usd,omitempty"`
+	PackageName     string   `json:"package_name,omitempty"`
+	TotalUsedUSD    *float64 `json:"total_used_usd,omitempty"`
+	TotalLimitUSD   *float64 `json:"total_limit_usd,omitempty"`
+	ExpiresAt       *string  `json:"expires_at,omitempty"`
 }
 
 // SubscriptionProgressInfo represents subscription with progress info
@@ -171,8 +174,15 @@ func (h *SubscriptionHandler) GetSummary(c *gin.Context) {
 			item.ExpiresAt = &formatted
 		}
 
-		// Track total usage (use monthly as the most comprehensive)
-		totalUsed += sub.MonthlyUsageUSD
+		if sub.PackageSnapshot != nil {
+			item.PackageName = sub.PackageSnapshot.Name
+			item.TotalUsedUSD = &sub.TotalUsageUSD
+			item.TotalLimitUSD = sub.PackageSnapshot.TotalQuotaUSD
+			item.DailyLimitUSD, item.WeeklyLimitUSD, item.MonthlyLimitUSD = 0, 0, 0
+			totalUsed += sub.TotalUsageUSD
+		} else {
+			totalUsed += sub.MonthlyUsageUSD
+		}
 
 		items = append(items, item)
 	}

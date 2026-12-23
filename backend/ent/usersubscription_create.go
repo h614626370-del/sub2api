@@ -15,6 +15,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/usagelog"
 	"github.com/Wei-Shaw/sub2api/ent/user"
 	"github.com/Wei-Shaw/sub2api/ent/usersubscription"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 )
 
 // UserSubscriptionCreate is the builder for creating a UserSubscription entity.
@@ -85,9 +86,25 @@ func (_c *UserSubscriptionCreate) SetStartsAt(v time.Time) *UserSubscriptionCrea
 	return _c
 }
 
+// SetNillableStartsAt sets the "starts_at" field if the given value is not nil.
+func (_c *UserSubscriptionCreate) SetNillableStartsAt(v *time.Time) *UserSubscriptionCreate {
+	if v != nil {
+		_c.SetStartsAt(*v)
+	}
+	return _c
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (_c *UserSubscriptionCreate) SetExpiresAt(v time.Time) *UserSubscriptionCreate {
 	_c.mutation.SetExpiresAt(v)
+	return _c
+}
+
+// SetNillableExpiresAt sets the "expires_at" field if the given value is not nil.
+func (_c *UserSubscriptionCreate) SetNillableExpiresAt(v *time.Time) *UserSubscriptionCreate {
+	if v != nil {
+		_c.SetExpiresAt(*v)
+	}
 	return _c
 }
 
@@ -185,6 +202,40 @@ func (_c *UserSubscriptionCreate) SetMonthlyUsageUsd(v float64) *UserSubscriptio
 func (_c *UserSubscriptionCreate) SetNillableMonthlyUsageUsd(v *float64) *UserSubscriptionCreate {
 	if v != nil {
 		_c.SetMonthlyUsageUsd(*v)
+	}
+	return _c
+}
+
+// SetPackageSnapshot sets the "package_snapshot" field.
+func (_c *UserSubscriptionCreate) SetPackageSnapshot(v *domain.SubscriptionPackageSnapshot) *UserSubscriptionCreate {
+	_c.mutation.SetPackageSnapshot(v)
+	return _c
+}
+
+// SetTotalUsageUsd sets the "total_usage_usd" field.
+func (_c *UserSubscriptionCreate) SetTotalUsageUsd(v float64) *UserSubscriptionCreate {
+	_c.mutation.SetTotalUsageUsd(v)
+	return _c
+}
+
+// SetNillableTotalUsageUsd sets the "total_usage_usd" field if the given value is not nil.
+func (_c *UserSubscriptionCreate) SetNillableTotalUsageUsd(v *float64) *UserSubscriptionCreate {
+	if v != nil {
+		_c.SetTotalUsageUsd(*v)
+	}
+	return _c
+}
+
+// SetPurchaseOrderID sets the "purchase_order_id" field.
+func (_c *UserSubscriptionCreate) SetPurchaseOrderID(v int64) *UserSubscriptionCreate {
+	_c.mutation.SetPurchaseOrderID(v)
+	return _c
+}
+
+// SetNillablePurchaseOrderID sets the "purchase_order_id" field if the given value is not nil.
+func (_c *UserSubscriptionCreate) SetNillablePurchaseOrderID(v *int64) *UserSubscriptionCreate {
+	if v != nil {
+		_c.SetPurchaseOrderID(*v)
 	}
 	return _c
 }
@@ -342,6 +393,10 @@ func (_c *UserSubscriptionCreate) defaults() error {
 		v := usersubscription.DefaultMonthlyUsageUsd
 		_c.mutation.SetMonthlyUsageUsd(v)
 	}
+	if _, ok := _c.mutation.TotalUsageUsd(); !ok {
+		v := usersubscription.DefaultTotalUsageUsd
+		_c.mutation.SetTotalUsageUsd(v)
+	}
 	if _, ok := _c.mutation.AssignedAt(); !ok {
 		if usersubscription.DefaultAssignedAt == nil {
 			return fmt.Errorf("ent: uninitialized usersubscription.DefaultAssignedAt (forgotten import ent/runtime?)")
@@ -366,12 +421,6 @@ func (_c *UserSubscriptionCreate) check() error {
 	if _, ok := _c.mutation.GroupID(); !ok {
 		return &ValidationError{Name: "group_id", err: errors.New(`ent: missing required field "UserSubscription.group_id"`)}
 	}
-	if _, ok := _c.mutation.StartsAt(); !ok {
-		return &ValidationError{Name: "starts_at", err: errors.New(`ent: missing required field "UserSubscription.starts_at"`)}
-	}
-	if _, ok := _c.mutation.ExpiresAt(); !ok {
-		return &ValidationError{Name: "expires_at", err: errors.New(`ent: missing required field "UserSubscription.expires_at"`)}
-	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "UserSubscription.status"`)}
 	}
@@ -388,6 +437,9 @@ func (_c *UserSubscriptionCreate) check() error {
 	}
 	if _, ok := _c.mutation.MonthlyUsageUsd(); !ok {
 		return &ValidationError{Name: "monthly_usage_usd", err: errors.New(`ent: missing required field "UserSubscription.monthly_usage_usd"`)}
+	}
+	if _, ok := _c.mutation.TotalUsageUsd(); !ok {
+		return &ValidationError{Name: "total_usage_usd", err: errors.New(`ent: missing required field "UserSubscription.total_usage_usd"`)}
 	}
 	if _, ok := _c.mutation.AssignedAt(); !ok {
 		return &ValidationError{Name: "assigned_at", err: errors.New(`ent: missing required field "UserSubscription.assigned_at"`)}
@@ -472,6 +524,18 @@ func (_c *UserSubscriptionCreate) createSpec() (*UserSubscription, *sqlgraph.Cre
 	if value, ok := _c.mutation.MonthlyUsageUsd(); ok {
 		_spec.SetField(usersubscription.FieldMonthlyUsageUsd, field.TypeFloat64, value)
 		_node.MonthlyUsageUsd = value
+	}
+	if value, ok := _c.mutation.PackageSnapshot(); ok {
+		_spec.SetField(usersubscription.FieldPackageSnapshot, field.TypeJSON, value)
+		_node.PackageSnapshot = value
+	}
+	if value, ok := _c.mutation.TotalUsageUsd(); ok {
+		_spec.SetField(usersubscription.FieldTotalUsageUsd, field.TypeFloat64, value)
+		_node.TotalUsageUsd = value
+	}
+	if value, ok := _c.mutation.PurchaseOrderID(); ok {
+		_spec.SetField(usersubscription.FieldPurchaseOrderID, field.TypeInt64, value)
+		_node.PurchaseOrderID = &value
 	}
 	if value, ok := _c.mutation.AssignedAt(); ok {
 		_spec.SetField(usersubscription.FieldAssignedAt, field.TypeTime, value)
@@ -666,6 +730,12 @@ func (u *UserSubscriptionUpsert) UpdateStartsAt() *UserSubscriptionUpsert {
 	return u
 }
 
+// ClearStartsAt clears the value of the "starts_at" field.
+func (u *UserSubscriptionUpsert) ClearStartsAt() *UserSubscriptionUpsert {
+	u.SetNull(usersubscription.FieldStartsAt)
+	return u
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (u *UserSubscriptionUpsert) SetExpiresAt(v time.Time) *UserSubscriptionUpsert {
 	u.Set(usersubscription.FieldExpiresAt, v)
@@ -675,6 +745,12 @@ func (u *UserSubscriptionUpsert) SetExpiresAt(v time.Time) *UserSubscriptionUpse
 // UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
 func (u *UserSubscriptionUpsert) UpdateExpiresAt() *UserSubscriptionUpsert {
 	u.SetExcluded(usersubscription.FieldExpiresAt)
+	return u
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *UserSubscriptionUpsert) ClearExpiresAt() *UserSubscriptionUpsert {
+	u.SetNull(usersubscription.FieldExpiresAt)
 	return u
 }
 
@@ -795,6 +871,66 @@ func (u *UserSubscriptionUpsert) UpdateMonthlyUsageUsd() *UserSubscriptionUpsert
 // AddMonthlyUsageUsd adds v to the "monthly_usage_usd" field.
 func (u *UserSubscriptionUpsert) AddMonthlyUsageUsd(v float64) *UserSubscriptionUpsert {
 	u.Add(usersubscription.FieldMonthlyUsageUsd, v)
+	return u
+}
+
+// SetPackageSnapshot sets the "package_snapshot" field.
+func (u *UserSubscriptionUpsert) SetPackageSnapshot(v *domain.SubscriptionPackageSnapshot) *UserSubscriptionUpsert {
+	u.Set(usersubscription.FieldPackageSnapshot, v)
+	return u
+}
+
+// UpdatePackageSnapshot sets the "package_snapshot" field to the value that was provided on create.
+func (u *UserSubscriptionUpsert) UpdatePackageSnapshot() *UserSubscriptionUpsert {
+	u.SetExcluded(usersubscription.FieldPackageSnapshot)
+	return u
+}
+
+// ClearPackageSnapshot clears the value of the "package_snapshot" field.
+func (u *UserSubscriptionUpsert) ClearPackageSnapshot() *UserSubscriptionUpsert {
+	u.SetNull(usersubscription.FieldPackageSnapshot)
+	return u
+}
+
+// SetTotalUsageUsd sets the "total_usage_usd" field.
+func (u *UserSubscriptionUpsert) SetTotalUsageUsd(v float64) *UserSubscriptionUpsert {
+	u.Set(usersubscription.FieldTotalUsageUsd, v)
+	return u
+}
+
+// UpdateTotalUsageUsd sets the "total_usage_usd" field to the value that was provided on create.
+func (u *UserSubscriptionUpsert) UpdateTotalUsageUsd() *UserSubscriptionUpsert {
+	u.SetExcluded(usersubscription.FieldTotalUsageUsd)
+	return u
+}
+
+// AddTotalUsageUsd adds v to the "total_usage_usd" field.
+func (u *UserSubscriptionUpsert) AddTotalUsageUsd(v float64) *UserSubscriptionUpsert {
+	u.Add(usersubscription.FieldTotalUsageUsd, v)
+	return u
+}
+
+// SetPurchaseOrderID sets the "purchase_order_id" field.
+func (u *UserSubscriptionUpsert) SetPurchaseOrderID(v int64) *UserSubscriptionUpsert {
+	u.Set(usersubscription.FieldPurchaseOrderID, v)
+	return u
+}
+
+// UpdatePurchaseOrderID sets the "purchase_order_id" field to the value that was provided on create.
+func (u *UserSubscriptionUpsert) UpdatePurchaseOrderID() *UserSubscriptionUpsert {
+	u.SetExcluded(usersubscription.FieldPurchaseOrderID)
+	return u
+}
+
+// AddPurchaseOrderID adds v to the "purchase_order_id" field.
+func (u *UserSubscriptionUpsert) AddPurchaseOrderID(v int64) *UserSubscriptionUpsert {
+	u.Add(usersubscription.FieldPurchaseOrderID, v)
+	return u
+}
+
+// ClearPurchaseOrderID clears the value of the "purchase_order_id" field.
+func (u *UserSubscriptionUpsert) ClearPurchaseOrderID() *UserSubscriptionUpsert {
+	u.SetNull(usersubscription.FieldPurchaseOrderID)
 	return u
 }
 
@@ -968,6 +1104,13 @@ func (u *UserSubscriptionUpsertOne) UpdateStartsAt() *UserSubscriptionUpsertOne 
 	})
 }
 
+// ClearStartsAt clears the value of the "starts_at" field.
+func (u *UserSubscriptionUpsertOne) ClearStartsAt() *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.ClearStartsAt()
+	})
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (u *UserSubscriptionUpsertOne) SetExpiresAt(v time.Time) *UserSubscriptionUpsertOne {
 	return u.Update(func(s *UserSubscriptionUpsert) {
@@ -979,6 +1122,13 @@ func (u *UserSubscriptionUpsertOne) SetExpiresAt(v time.Time) *UserSubscriptionU
 func (u *UserSubscriptionUpsertOne) UpdateExpiresAt() *UserSubscriptionUpsertOne {
 	return u.Update(func(s *UserSubscriptionUpsert) {
 		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *UserSubscriptionUpsertOne) ClearExpiresAt() *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.ClearExpiresAt()
 	})
 }
 
@@ -1119,6 +1269,76 @@ func (u *UserSubscriptionUpsertOne) AddMonthlyUsageUsd(v float64) *UserSubscript
 func (u *UserSubscriptionUpsertOne) UpdateMonthlyUsageUsd() *UserSubscriptionUpsertOne {
 	return u.Update(func(s *UserSubscriptionUpsert) {
 		s.UpdateMonthlyUsageUsd()
+	})
+}
+
+// SetPackageSnapshot sets the "package_snapshot" field.
+func (u *UserSubscriptionUpsertOne) SetPackageSnapshot(v *domain.SubscriptionPackageSnapshot) *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetPackageSnapshot(v)
+	})
+}
+
+// UpdatePackageSnapshot sets the "package_snapshot" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertOne) UpdatePackageSnapshot() *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdatePackageSnapshot()
+	})
+}
+
+// ClearPackageSnapshot clears the value of the "package_snapshot" field.
+func (u *UserSubscriptionUpsertOne) ClearPackageSnapshot() *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.ClearPackageSnapshot()
+	})
+}
+
+// SetTotalUsageUsd sets the "total_usage_usd" field.
+func (u *UserSubscriptionUpsertOne) SetTotalUsageUsd(v float64) *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetTotalUsageUsd(v)
+	})
+}
+
+// AddTotalUsageUsd adds v to the "total_usage_usd" field.
+func (u *UserSubscriptionUpsertOne) AddTotalUsageUsd(v float64) *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.AddTotalUsageUsd(v)
+	})
+}
+
+// UpdateTotalUsageUsd sets the "total_usage_usd" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertOne) UpdateTotalUsageUsd() *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdateTotalUsageUsd()
+	})
+}
+
+// SetPurchaseOrderID sets the "purchase_order_id" field.
+func (u *UserSubscriptionUpsertOne) SetPurchaseOrderID(v int64) *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetPurchaseOrderID(v)
+	})
+}
+
+// AddPurchaseOrderID adds v to the "purchase_order_id" field.
+func (u *UserSubscriptionUpsertOne) AddPurchaseOrderID(v int64) *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.AddPurchaseOrderID(v)
+	})
+}
+
+// UpdatePurchaseOrderID sets the "purchase_order_id" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertOne) UpdatePurchaseOrderID() *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdatePurchaseOrderID()
+	})
+}
+
+// ClearPurchaseOrderID clears the value of the "purchase_order_id" field.
+func (u *UserSubscriptionUpsertOne) ClearPurchaseOrderID() *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.ClearPurchaseOrderID()
 	})
 }
 
@@ -1466,6 +1686,13 @@ func (u *UserSubscriptionUpsertBulk) UpdateStartsAt() *UserSubscriptionUpsertBul
 	})
 }
 
+// ClearStartsAt clears the value of the "starts_at" field.
+func (u *UserSubscriptionUpsertBulk) ClearStartsAt() *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.ClearStartsAt()
+	})
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (u *UserSubscriptionUpsertBulk) SetExpiresAt(v time.Time) *UserSubscriptionUpsertBulk {
 	return u.Update(func(s *UserSubscriptionUpsert) {
@@ -1477,6 +1704,13 @@ func (u *UserSubscriptionUpsertBulk) SetExpiresAt(v time.Time) *UserSubscription
 func (u *UserSubscriptionUpsertBulk) UpdateExpiresAt() *UserSubscriptionUpsertBulk {
 	return u.Update(func(s *UserSubscriptionUpsert) {
 		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *UserSubscriptionUpsertBulk) ClearExpiresAt() *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.ClearExpiresAt()
 	})
 }
 
@@ -1617,6 +1851,76 @@ func (u *UserSubscriptionUpsertBulk) AddMonthlyUsageUsd(v float64) *UserSubscrip
 func (u *UserSubscriptionUpsertBulk) UpdateMonthlyUsageUsd() *UserSubscriptionUpsertBulk {
 	return u.Update(func(s *UserSubscriptionUpsert) {
 		s.UpdateMonthlyUsageUsd()
+	})
+}
+
+// SetPackageSnapshot sets the "package_snapshot" field.
+func (u *UserSubscriptionUpsertBulk) SetPackageSnapshot(v *domain.SubscriptionPackageSnapshot) *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetPackageSnapshot(v)
+	})
+}
+
+// UpdatePackageSnapshot sets the "package_snapshot" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertBulk) UpdatePackageSnapshot() *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdatePackageSnapshot()
+	})
+}
+
+// ClearPackageSnapshot clears the value of the "package_snapshot" field.
+func (u *UserSubscriptionUpsertBulk) ClearPackageSnapshot() *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.ClearPackageSnapshot()
+	})
+}
+
+// SetTotalUsageUsd sets the "total_usage_usd" field.
+func (u *UserSubscriptionUpsertBulk) SetTotalUsageUsd(v float64) *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetTotalUsageUsd(v)
+	})
+}
+
+// AddTotalUsageUsd adds v to the "total_usage_usd" field.
+func (u *UserSubscriptionUpsertBulk) AddTotalUsageUsd(v float64) *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.AddTotalUsageUsd(v)
+	})
+}
+
+// UpdateTotalUsageUsd sets the "total_usage_usd" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertBulk) UpdateTotalUsageUsd() *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdateTotalUsageUsd()
+	})
+}
+
+// SetPurchaseOrderID sets the "purchase_order_id" field.
+func (u *UserSubscriptionUpsertBulk) SetPurchaseOrderID(v int64) *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetPurchaseOrderID(v)
+	})
+}
+
+// AddPurchaseOrderID adds v to the "purchase_order_id" field.
+func (u *UserSubscriptionUpsertBulk) AddPurchaseOrderID(v int64) *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.AddPurchaseOrderID(v)
+	})
+}
+
+// UpdatePurchaseOrderID sets the "purchase_order_id" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertBulk) UpdatePurchaseOrderID() *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdatePurchaseOrderID()
+	})
+}
+
+// ClearPurchaseOrderID clears the value of the "purchase_order_id" field.
+func (u *UserSubscriptionUpsertBulk) ClearPurchaseOrderID() *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.ClearPurchaseOrderID()
 	})
 }
 

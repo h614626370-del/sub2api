@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -137,6 +138,9 @@ func (s *PaymentConfigService) ListPlansForSale(ctx context.Context) ([]*dbent.S
 }
 
 func (s *PaymentConfigService) CreatePlan(ctx context.Context, req CreatePlanRequest) (*dbent.SubscriptionPlan, error) {
+	if err := validatePackageQuota(req.TotalQuotaUSD); err != nil {
+		return nil, err
+	}
 	if err := validatePlanRequired(req.Name, req.GroupID, req.Price, req.ValidityDays, req.ValidityUnit, req.OriginalPrice); err != nil {
 		return nil, err
 	}
@@ -149,6 +153,9 @@ func (s *PaymentConfigService) CreatePlan(ctx context.Context, req CreatePlanReq
 		SetPrice(req.Price).SetCurrency(currency).SetValidityDays(req.ValidityDays).SetValidityUnit(req.ValidityUnit).
 		SetFeatures(req.Features).SetProductName(req.ProductName).
 		SetForSale(req.ForSale).SetSortOrder(req.SortOrder)
+	if req.TotalQuotaUSD != nil && *req.TotalQuotaUSD > 0 {
+		b.SetTotalQuotaUsd(*req.TotalQuotaUSD)
+	}
 	if req.OriginalPrice != nil {
 		b.SetOriginalPrice(*req.OriginalPrice)
 	}
@@ -159,10 +166,20 @@ func (s *PaymentConfigService) CreatePlan(ctx context.Context, req CreatePlanReq
 // NOTE: This function exceeds 30 lines due to per-field nil-check patch update boilerplate
 // plus a validation guard for non-nil fields.
 func (s *PaymentConfigService) UpdatePlan(ctx context.Context, id int64, req UpdatePlanRequest) (*dbent.SubscriptionPlan, error) {
+	if err := validatePackageQuota(req.TotalQuotaUSD); err != nil {
+		return nil, err
+	}
 	if err := validatePlanPatch(req); err != nil {
 		return nil, err
 	}
 	u := s.entClient.SubscriptionPlan.UpdateOneID(id)
+	if req.TotalQuotaUSD != nil {
+		if *req.TotalQuotaUSD == 0 {
+			u.ClearTotalQuotaUsd()
+		} else {
+			u.SetTotalQuotaUsd(*req.TotalQuotaUSD)
+		}
+	}
 	if req.GroupID != nil {
 		u.SetGroupID(*req.GroupID)
 	}
@@ -204,6 +221,13 @@ func (s *PaymentConfigService) UpdatePlan(ctx context.Context, id int64, req Upd
 		u.SetSortOrder(*req.SortOrder)
 	}
 	return u.Save(ctx)
+}
+
+func validatePackageQuota(value *float64) error {
+	if value != nil && (math.IsNaN(*value) || math.IsInf(*value, 0) || *value < 0) {
+		return infraerrors.BadRequest("INVALID_PACKAGE_QUOTA", "total quota must be a finite nonnegative amount")
+	}
+	return nil
 }
 
 func (s *PaymentConfigService) DeletePlan(ctx context.Context, id int64) error {

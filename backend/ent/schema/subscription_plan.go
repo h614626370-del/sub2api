@@ -48,6 +48,9 @@ func (SubscriptionPlan) Fields() []ent.Field {
 			Default(""),
 		field.Int("validity_days").
 			Default(30),
+		field.Float("total_quota_usd").
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,10)"}).
+			Optional().Nillable(),
 		field.String("validity_unit").
 			MaxLen(10).
 			Default("day"),

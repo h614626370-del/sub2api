@@ -21,6 +21,8 @@ func TestCreateOrderInTxPersistsSubscriptionRenewalMode(t *testing.T) {
 		SetUsername("renewal-mode-user").
 		Save(ctx)
 	require.NoError(t, err)
+	group, err := client.Group.Create().SetName("Subscription group").Save(ctx)
+	require.NoError(t, err)
 
 	svc := &PaymentService{entClient: client}
 	order, err := svc.createOrderInTx(
@@ -34,7 +36,7 @@ func TestCreateOrderInTxPersistsSubscriptionRenewalMode(t *testing.T) {
 			SrcHost:     "app.example.com",
 		},
 		&User{ID: user.ID, Email: user.Email, Username: user.Username},
-		&dbent.SubscriptionPlan{ID: 7, GroupID: 9, ValidityDays: 30, ValidityUnit: "day"},
+		&dbent.SubscriptionPlan{ID: 7, Name: "Starter", GroupID: group.ID, ValidityDays: 30, ValidityUnit: "day"},
 		&PaymentConfig{MaxPendingOrders: 3, OrderTimeoutMin: 30},
 		128,
 		128,
@@ -44,7 +46,10 @@ func TestCreateOrderInTxPersistsSubscriptionRenewalMode(t *testing.T) {
 		nil,
 	)
 	require.NoError(t, err)
-	require.Equal(t, string(SubscriptionRenewalModeRestart), order.SubscriptionRenewalMode)
+	require.Equal(t, string(SubscriptionRenewalModeQueue), order.SubscriptionRenewalMode)
+	require.NotNil(t, order.SubscriptionSnapshot)
+	require.Equal(t, "Starter", order.SubscriptionSnapshot.Name)
+	require.Equal(t, 30, order.SubscriptionSnapshot.ValidityDays)
 }
 
 func TestBuildPaymentOrderProviderSnapshot_ExcludesSensitiveConfig(t *testing.T) {

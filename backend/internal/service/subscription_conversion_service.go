@@ -129,7 +129,7 @@ func (s *SubscriptionConversionService) loadConversionPreview(ctx context.Contex
  s.conversion_used_usd::text,(s.conversion_usage_complete AND s.conversion_used_usd>=GREATEST(s.daily_usage_usd,s.weekly_usage_usd,s.monthly_usage_usd)),COALESCE(g.monthly_limit_usd,0)::text,
  COALESCE(g.daily_limit_usd,0)::text,COALESCE(g.weekly_limit_usd,0)::text
  FROM user_subscriptions s JOIN groups g ON g.id=s.group_id
- WHERE s.id=$1 AND s.user_id=$2 AND s.deleted_at IS NULL AND g.deleted_at IS NULL AND g.subscription_type='subscription'`
+ WHERE s.id=$1 AND s.user_id=$2 AND s.deleted_at IS NULL AND s.package_snapshot IS NULL AND g.deleted_at IS NULL AND g.subscription_type='subscription'`
 	if lock {
 		query += ` FOR UPDATE OF s,g`
 	}
@@ -287,6 +287,9 @@ func (s *SubscriptionConversionService) ConversionOverview(ctx context.Context, 
 		return nil, err
 	}
 	for _, sub := range subs {
+		if sub.PackageSnapshot != nil {
+			continue
+		}
 		p, err := s.loadConversionPreview(ctx, s.subscriptions.entClient, sub.ID, userID, false)
 		if err != nil {
 			return nil, err

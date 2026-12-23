@@ -63,7 +63,7 @@ export async function list(
   page: number = 1,
   pageSize: number = 20,
   filters?: {
-    status?: 'active' | 'expired' | 'revoked' | 'suspended'
+    status?: UserSubscription['status']
     user_id?: number
     group_id?: number
     platform?: string

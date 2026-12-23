@@ -160,19 +160,11 @@
                       {{ planPeakRateLabel(selectedPlan) }}
                     </div>
                   </div>
-                  <div v-if="selectedPlan.daily_limit_usd != null">
-                    <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('payment.planCard.dailyLimit') }}</span>
-                    <div class="text-lg font-semibold text-gray-800 dark:text-gray-200">${{ selectedPlan.daily_limit_usd }}</div>
+                  <div v-if="selectedPlan.total_quota_usd != null">
+                    <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('userSubscriptions.totalQuota') }}</span>
+                    <div class="text-lg font-semibold text-gray-800 dark:text-gray-200">${{ selectedPlan.total_quota_usd }}</div>
                   </div>
-                  <div v-if="selectedPlan.weekly_limit_usd != null">
-                    <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('payment.planCard.weeklyLimit') }}</span>
-                    <div class="text-lg font-semibold text-gray-800 dark:text-gray-200">${{ selectedPlan.weekly_limit_usd }}</div>
-                  </div>
-                  <div v-if="selectedPlan.monthly_limit_usd != null">
-                    <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('payment.planCard.monthlyLimit') }}</span>
-                    <div class="text-lg font-semibold text-gray-800 dark:text-gray-200">${{ selectedPlan.monthly_limit_usd }}</div>
-                  </div>
-                  <div v-if="selectedPlan.daily_limit_usd == null && selectedPlan.weekly_limit_usd == null && selectedPlan.monthly_limit_usd == null">
+                  <div v-else>
                     <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('payment.planCard.quota') }}</span>
                     <div class="text-lg font-semibold text-gray-800 dark:text-gray-200">{{ t('payment.planCard.unlimited') }}</div>
                   </div>
@@ -181,47 +173,14 @@
               <div
                 v-if="selectedActiveSubscription"
                 class="card bg-white p-6 dark:bg-dark-800"
-                data-test="renewal-mode-selector"
+                data-test="subscription-queue-notice"
               >
                 <div class="mb-3">
-                  <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('payment.renewalMode.title') }}</p>
+                  <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('userSubscriptions.queuedPurchase') }}</p>
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     {{ t('payment.renewalMode.currentExpiry', { date: formatDateTimeToMinute(selectedActiveSubscription.expires_at) }) }}
                   </p>
                 </div>
-                <div class="grid grid-cols-2 gap-3" role="radiogroup" :aria-label="t('payment.renewalMode.title')">
-                  <button
-                    type="button"
-                    role="radio"
-                    :aria-checked="renewalMode === 'restart'"
-                    :class="[
-                      'min-h-[60px] min-w-0 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
-                      renewalMode === 'restart'
-                        ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm dark:bg-primary-900/30 dark:text-primary-300'
-                        : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200'
-                    ]"
-                    @click="renewalMode = 'restart'"
-                  >
-                    {{ t('payment.renewalMode.restart') }}
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    :aria-checked="renewalMode === 'extend'"
-                    :class="[
-                      'min-h-[60px] min-w-0 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
-                      renewalMode === 'extend'
-                        ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm dark:bg-primary-900/30 dark:text-primary-300'
-                        : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200'
-                    ]"
-                    @click="renewalMode = 'extend'"
-                  >
-                    {{ t('payment.renewalMode.extend') }}
-                  </button>
-                </div>
-                <p class="mt-3 text-xs leading-relaxed" :class="renewalMode === 'restart' ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'">
-                  {{ t(`payment.renewalMode.${renewalMode}Hint`) }}
-                </p>
               </div>
               <div v-if="enabledMethods.length >= 1" class="card p-6">
                 <PaymentMethodSelector
@@ -275,13 +234,14 @@
                     <div :class="['h-6 w-1 shrink-0 rounded-full', platformAccentBarClass(sub.group?.platform || '')]" />
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5">
-                        <span class="truncate text-xs font-semibold text-gray-900 dark:text-white">{{ sub.group?.name || t('payment.groupFallback', { id: sub.group_id }) }}</span>
+                        <span class="truncate text-xs font-semibold text-gray-900 dark:text-white">{{ sub.package_snapshot?.name || sub.group?.name || t('payment.groupFallback', { id: sub.group_id }) }}</span>
                         <span :class="['shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium', platformBadgeLightClass(sub.group?.platform || '')]">{{ platformLabel(sub.group?.platform || '') }}</span>
                       </div>
                       <div class="flex flex-wrap gap-x-3 text-[11px] text-gray-400 dark:text-gray-500">
                         <span>{{ t('payment.planCard.rate') }}: ×{{ sub.group?.rate_multiplier ?? 1 }}</span>
                         <span v-if="subscriptionHasPeakRate(sub)">{{ t('payment.planCard.peakRate') }}: {{ subscriptionPeakRateLabel(sub) }}</span>
-                        <span v-if="sub.group?.daily_limit_usd == null && sub.group?.weekly_limit_usd == null && sub.group?.monthly_limit_usd == null">{{ t('payment.planCard.quota') }}: {{ t('payment.planCard.unlimited') }}</span>
+                        <span v-if="sub.package_snapshot">{{ t('userSubscriptions.totalQuota') }} {{ sub.package_snapshot.total_quota_usd == null ? t('payment.planCard.unlimited') : `$${sub.package_snapshot.total_quota_usd}` }}</span>
+                        <span v-else-if="sub.group?.daily_limit_usd == null && sub.group?.weekly_limit_usd == null && sub.group?.monthly_limit_usd == null">{{ t('payment.planCard.quota') }}: {{ t('payment.planCard.unlimited') }}</span>
                         <span v-if="sub.expires_at">{{ t('userSubscriptions.daysRemaining', { days: getDaysRemaining(sub.expires_at) }) }}</span>
                         <span v-else>{{ t('userSubscriptions.noExpiration') }}</span>
                       </div>
@@ -414,7 +374,7 @@ const amount = ref<number | null>(null)
 const selectedMethod = ref('')
 const selectedSubtype = ref('')
 const selectedPlan = ref<SubscriptionPlan | null>(null)
-const renewalMode = ref<SubscriptionRenewalMode>('restart')
+const renewalMode = ref<SubscriptionRenewalMode>('queue')
 const previewImage = ref('')
 
 const selectedActiveSubscription = computed(() => {
@@ -921,7 +881,7 @@ function planPeakRateLabel(plan: SubscriptionPlan): string {
 
 function selectPlan(plan: SubscriptionPlan) {
   selectedPlan.value = plan
-  renewalMode.value = 'restart'
+  renewalMode.value = 'queue'
   errorMessage.value = ''
 }
 
@@ -929,7 +889,7 @@ function selectPlanFromModal(plan: SubscriptionPlan) {
   showRenewalModal.value = false
   renewGroupId.value = null
   selectedPlan.value = plan
-  renewalMode.value = 'restart'
+  renewalMode.value = 'queue'
   errorMessage.value = ''
 }
 
@@ -1276,7 +1236,7 @@ async function resumeWechatPaymentFromQuery() {
   }
   if (resume.orderType === 'subscription' && resume.planId) {
     selectedPlan.value = checkout.value.plans.find(plan => plan.id === resume.planId) ?? null
-    renewalMode.value = resume.renewalMode ?? 'restart'
+    renewalMode.value = resume.renewalMode ?? 'queue'
   }
 
   await router.replace({ path: route.path, query: stripWechatResumeQuery(route.query) })

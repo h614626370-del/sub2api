@@ -28,7 +28,7 @@ export type BEpusdtPaymentType =
 export type PaymentType = 'alipay' | 'wxpay' | 'alipay_direct' | 'wxpay_direct' | 'stripe' | 'easypay' | 'airwallex' | 'bepusdt' | 'binance_pay' | 'okx_pay' | BEpusdtPaymentType
 
 export type OrderType = 'balance' | 'subscription'
-export type SubscriptionRenewalMode = 'restart' | 'extend'
+export type SubscriptionRenewalMode = 'queue' | 'restart' | 'extend'
 
 // ==================== Configuration ====================
 
@@ -142,6 +142,7 @@ export interface PaymentOrder {
 // ==================== Plans & Channels ====================
 
 export interface SubscriptionPlan {
+  total_quota_usd?: number | null
   id: number
   group_id: number
   group_platform?: string

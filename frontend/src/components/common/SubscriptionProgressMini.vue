@@ -27,7 +27,7 @@
     <transition name="dropdown">
       <div
         v-if="tooltipOpen"
-        class="absolute right-0 z-50 mt-2 w-[340px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-dark-700 dark:bg-dark-800"
+        class="fixed left-4 right-4 top-16 z-50 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-dark-700 dark:bg-dark-800 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[340px]"
       >
         <div class="border-b border-gray-100 p-3 dark:border-dark-700">
           <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
@@ -44,13 +44,13 @@
             :key="subscription.id"
             class="border-b border-gray-50 p-3 last:border-b-0 dark:border-dark-700/50"
           >
-            <div class="mb-2 flex items-center justify-between">
-              <span class="text-sm font-medium text-gray-900 dark:text-white">
-                {{ subscription.group?.name || `Group #${subscription.group_id}` }}
+            <div class="mb-2 flex items-start justify-between gap-3">
+              <span class="min-w-0 break-words text-sm font-medium text-gray-900 dark:text-white">
+                {{ subscription.package_snapshot?.name || subscription.group?.name || `Group #${subscription.group_id}` }}
               </span>
               <span
                 v-if="subscription.expires_at"
-                class="text-xs"
+                class="shrink-0 text-xs"
                 :class="getDaysRemainingClass(subscription.expires_at)"
               >
                 {{ formatDaysRemaining(subscription.expires_at) }}
@@ -68,6 +68,18 @@
                 <span class="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                   {{ t('subscriptionProgress.unlimited') }}
                 </span>
+              </div>
+              <div v-else-if="subscription.package_snapshot" class="space-y-1">
+                <div class="flex items-center justify-between gap-2 text-xs text-gray-500">
+                  <span>{{ t('userSubscriptions.totalQuota') }}</span>
+                  <span>{{ formatUsage(subscription.total_usage_usd, subscription.package_snapshot.total_quota_usd) }}</span>
+                </div>
+                <div class="h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
+                  <div class="h-full rounded-full"
+                    :class="getProgressBarClass(subscription.total_usage_usd, subscription.package_snapshot.total_quota_usd)"
+                    :style="{ width: getProgressWidth(subscription.total_usage_usd, subscription.package_snapshot.total_quota_usd) }"
+                  ></div>
+                </div>
               </div>
 
               <!-- Progress bars for limited subscriptions -->
@@ -209,6 +221,10 @@ const displaySubscriptions = computed(() => {
 })
 
 function getMaxUsagePercentage(sub: UserSubscription): number {
+  if (sub.package_snapshot) {
+    const limit = sub.package_snapshot.total_quota_usd
+    return limit ? ((sub.total_usage_usd || 0) / limit) * 100 : 0
+  }
   const percentages: number[] = []
   if (sub.group?.daily_limit_usd) {
     percentages.push(((sub.daily_usage_usd || 0) / sub.group.daily_limit_usd) * 100)
@@ -223,6 +239,7 @@ function getMaxUsagePercentage(sub: UserSubscription): number {
 }
 
 function isUnlimited(sub: UserSubscription): boolean {
+  if (sub.package_snapshot) return sub.package_snapshot.total_quota_usd == null
   return (
     !sub.group?.daily_limit_usd &&
     !sub.group?.weekly_limit_usd &&

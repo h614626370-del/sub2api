@@ -405,26 +405,23 @@ describe('PaymentView subscription renewal mode', () => {
     await flushPromises()
   }
 
-  it('defaults active subscription renewal to restart and submits it', async () => {
+  it('queues a new package when an active subscription exists', async () => {
     const wrapper = await mountSubscriptionConfirm({}, [activeSubscription()])
     createOrder.mockResolvedValue({})
 
-    const selector = wrapper.get('[data-test="renewal-mode-selector"]')
-    expect(selector.findAll('[role="radio"]')[0].attributes('aria-checked')).toBe('true')
+    expect(wrapper.find('[data-test="subscription-queue-notice"]').exists()).toBe(true)
 
     await submitSubscription(wrapper)
-    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ renewal_mode: 'restart' }))
+    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ renewal_mode: 'queue' }))
   })
 
-  it('allows extending the current term without restarting quota', async () => {
-    const wrapper = await mountSubscriptionConfirm({}, [activeSubscription()])
+  it('queues the first package for activation on first use', async () => {
+    const wrapper = await mountSubscriptionConfirm()
     createOrder.mockResolvedValue({})
 
-    const radios = wrapper.get('[data-test="renewal-mode-selector"]').findAll('[role="radio"]')
-    await radios[1].trigger('click')
     await submitSubscription(wrapper)
 
-    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ renewal_mode: 'extend' }))
+    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ renewal_mode: 'queue' }))
   })
 
   it('does not show renewal choices for a first subscription purchase', async () => {

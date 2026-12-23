@@ -952,6 +952,8 @@ export default {
         "Are you sure you want to revoke the subscription for '{user}'? You can restore it later from the revoked list.",
       restoreConfirm:
         "Restore the subscription for '{user}'? If the original subscription has expired, it will be restored as expired.",
+      restorePackageConfirm:
+        "Restore the package for '{user}' to its queue? A previously started package keeps its original expiry. Expired or exhausted packages are skipped on the next request.",
       guide: {
         title: 'Subscription Management Guide',
         subtitle: 'Subscription mode lets you assign time-based usage quotas to users, with daily/weekly/monthly limits. Follow these steps to get started.',

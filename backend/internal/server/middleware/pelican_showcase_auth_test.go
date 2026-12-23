@@ -67,6 +67,17 @@ func TestAPIKeyAuthPelicanReadsSkipBillingAndWrites(t *testing.T) {
 		request.Header.Set("Authorization", "Bearer "+key.Key)
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, request)
-		require.Equal(t, http.StatusForbidden, w.Code, "non-read requests still require an active subscription")
+		require.Equal(t, http.StatusTooManyRequests, w.Code, "billable requests reject an exhausted key before loading a subscription")
 	}
+	require.Zero(t, subscriptionCalls)
+
+	key.Status = service.StatusActive
+	key.QuotaUsed = 0
+	keys.InvalidateAuthCacheByKey(context.Background(), key.Key)
+	request := httptest.NewRequest(http.MethodPost, root, nil)
+	request.Header.Set("Authorization", "Bearer "+key.Key)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, request)
+	require.Equal(t, http.StatusForbidden, w.Code, "billable requests with a usable key still require an active subscription")
+	require.Equal(t, 1, subscriptionCalls)
 }

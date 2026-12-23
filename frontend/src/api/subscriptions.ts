@@ -23,6 +23,9 @@ export interface SubscriptionSummary {
     weekly_limit_usd?: number
     monthly_used_usd?: number
     monthly_limit_usd?: number
+    package_name?: string
+    total_used_usd?: number
+    total_limit_usd?: number
     expires_at?: string
   }>
 }

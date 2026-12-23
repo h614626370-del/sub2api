@@ -817,12 +817,15 @@ type Setting struct {
 }
 
 type UserSubscription struct {
-	ID      int64 `json:"id"`
-	UserID  int64 `json:"user_id"`
-	GroupID int64 `json:"group_id"`
+	PackageSnapshot *domain.SubscriptionPackageSnapshot `json:"package_snapshot,omitempty"`
+	TotalUsageUSD   float64                             `json:"total_usage_usd"`
+	PurchaseOrderID *int64                              `json:"purchase_order_id,omitempty"`
+	ID              int64                               `json:"id"`
+	UserID          int64                               `json:"user_id"`
+	GroupID         int64                               `json:"group_id"`
 
-	StartsAt  time.Time `json:"starts_at"`
-	ExpiresAt time.Time `json:"expires_at"`
+	StartsAt  time.Time `json:"starts_at,omitzero"`
+	ExpiresAt time.Time `json:"expires_at,omitzero"`
 	Status    string    `json:"status"`
 
 	DailyWindowStart   *time.Time `json:"daily_window_start"`

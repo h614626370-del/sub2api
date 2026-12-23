@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
 	"github.com/Wei-Shaw/sub2api/ent/user"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 )
 
 // PaymentOrder is the model entity for the PaymentOrder schema.
@@ -57,6 +58,8 @@ type PaymentOrder struct {
 	SubscriptionGroupID *int64 `json:"subscription_group_id,omitempty"`
 	// SubscriptionDays holds the value of the "subscription_days" field.
 	SubscriptionDays *int `json:"subscription_days,omitempty"`
+	// SubscriptionSnapshot holds the value of the "subscription_snapshot" field.
+	SubscriptionSnapshot *domain.SubscriptionPackageSnapshot `json:"subscription_snapshot,omitempty"`
 	// SubscriptionRenewalMode holds the value of the "subscription_renewal_mode" field.
 	SubscriptionRenewalMode string `json:"subscription_renewal_mode,omitempty"`
 	// ProviderInstanceID holds the value of the "provider_instance_id" field.
@@ -132,7 +135,7 @@ func (*PaymentOrder) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case paymentorder.FieldProviderSnapshot:
+		case paymentorder.FieldSubscriptionSnapshot, paymentorder.FieldProviderSnapshot:
 			values[i] = new([]byte)
 		case paymentorder.FieldForceRefund:
 			values[i] = new(sql.NullBool)
@@ -285,6 +288,14 @@ func (_m *PaymentOrder) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.SubscriptionDays = new(int)
 				*_m.SubscriptionDays = int(value.Int64)
+			}
+		case paymentorder.FieldSubscriptionSnapshot:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field subscription_snapshot", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.SubscriptionSnapshot); err != nil {
+					return fmt.Errorf("unmarshal field subscription_snapshot: %w", err)
+				}
 			}
 		case paymentorder.FieldSubscriptionRenewalMode:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -543,6 +554,9 @@ func (_m *PaymentOrder) String() string {
 		builder.WriteString("subscription_days=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("subscription_snapshot=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SubscriptionSnapshot))
 	builder.WriteString(", ")
 	builder.WriteString("subscription_renewal_mode=")
 	builder.WriteString(_m.SubscriptionRenewalMode)

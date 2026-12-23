@@ -16,6 +16,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/usagelog"
 	"github.com/Wei-Shaw/sub2api/ent/user"
 	"github.com/Wei-Shaw/sub2api/ent/usersubscription"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 )
 
 // UserSubscriptionUpdate is the builder for updating UserSubscription entities.
@@ -99,6 +100,12 @@ func (_u *UserSubscriptionUpdate) SetNillableStartsAt(v *time.Time) *UserSubscri
 	return _u
 }
 
+// ClearStartsAt clears the value of the "starts_at" field.
+func (_u *UserSubscriptionUpdate) ClearStartsAt() *UserSubscriptionUpdate {
+	_u.mutation.ClearStartsAt()
+	return _u
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (_u *UserSubscriptionUpdate) SetExpiresAt(v time.Time) *UserSubscriptionUpdate {
 	_u.mutation.SetExpiresAt(v)
@@ -110,6 +117,12 @@ func (_u *UserSubscriptionUpdate) SetNillableExpiresAt(v *time.Time) *UserSubscr
 	if v != nil {
 		_u.SetExpiresAt(*v)
 	}
+	return _u
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (_u *UserSubscriptionUpdate) ClearExpiresAt() *UserSubscriptionUpdate {
+	_u.mutation.ClearExpiresAt()
 	return _u
 }
 
@@ -247,6 +260,66 @@ func (_u *UserSubscriptionUpdate) SetNillableMonthlyUsageUsd(v *float64) *UserSu
 // AddMonthlyUsageUsd adds value to the "monthly_usage_usd" field.
 func (_u *UserSubscriptionUpdate) AddMonthlyUsageUsd(v float64) *UserSubscriptionUpdate {
 	_u.mutation.AddMonthlyUsageUsd(v)
+	return _u
+}
+
+// SetPackageSnapshot sets the "package_snapshot" field.
+func (_u *UserSubscriptionUpdate) SetPackageSnapshot(v *domain.SubscriptionPackageSnapshot) *UserSubscriptionUpdate {
+	_u.mutation.SetPackageSnapshot(v)
+	return _u
+}
+
+// ClearPackageSnapshot clears the value of the "package_snapshot" field.
+func (_u *UserSubscriptionUpdate) ClearPackageSnapshot() *UserSubscriptionUpdate {
+	_u.mutation.ClearPackageSnapshot()
+	return _u
+}
+
+// SetTotalUsageUsd sets the "total_usage_usd" field.
+func (_u *UserSubscriptionUpdate) SetTotalUsageUsd(v float64) *UserSubscriptionUpdate {
+	_u.mutation.ResetTotalUsageUsd()
+	_u.mutation.SetTotalUsageUsd(v)
+	return _u
+}
+
+// SetNillableTotalUsageUsd sets the "total_usage_usd" field if the given value is not nil.
+func (_u *UserSubscriptionUpdate) SetNillableTotalUsageUsd(v *float64) *UserSubscriptionUpdate {
+	if v != nil {
+		_u.SetTotalUsageUsd(*v)
+	}
+	return _u
+}
+
+// AddTotalUsageUsd adds value to the "total_usage_usd" field.
+func (_u *UserSubscriptionUpdate) AddTotalUsageUsd(v float64) *UserSubscriptionUpdate {
+	_u.mutation.AddTotalUsageUsd(v)
+	return _u
+}
+
+// SetPurchaseOrderID sets the "purchase_order_id" field.
+func (_u *UserSubscriptionUpdate) SetPurchaseOrderID(v int64) *UserSubscriptionUpdate {
+	_u.mutation.ResetPurchaseOrderID()
+	_u.mutation.SetPurchaseOrderID(v)
+	return _u
+}
+
+// SetNillablePurchaseOrderID sets the "purchase_order_id" field if the given value is not nil.
+func (_u *UserSubscriptionUpdate) SetNillablePurchaseOrderID(v *int64) *UserSubscriptionUpdate {
+	if v != nil {
+		_u.SetPurchaseOrderID(*v)
+	}
+	return _u
+}
+
+// AddPurchaseOrderID adds value to the "purchase_order_id" field.
+func (_u *UserSubscriptionUpdate) AddPurchaseOrderID(v int64) *UserSubscriptionUpdate {
+	_u.mutation.AddPurchaseOrderID(v)
+	return _u
+}
+
+// ClearPurchaseOrderID clears the value of the "purchase_order_id" field.
+func (_u *UserSubscriptionUpdate) ClearPurchaseOrderID() *UserSubscriptionUpdate {
+	_u.mutation.ClearPurchaseOrderID()
 	return _u
 }
 
@@ -474,8 +547,14 @@ func (_u *UserSubscriptionUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.StartsAt(); ok {
 		_spec.SetField(usersubscription.FieldStartsAt, field.TypeTime, value)
 	}
+	if _u.mutation.StartsAtCleared() {
+		_spec.ClearField(usersubscription.FieldStartsAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(usersubscription.FieldExpiresAt, field.TypeTime, value)
+	}
+	if _u.mutation.ExpiresAtCleared() {
+		_spec.ClearField(usersubscription.FieldExpiresAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(usersubscription.FieldStatus, field.TypeString, value)
@@ -515,6 +594,27 @@ func (_u *UserSubscriptionUpdate) sqlSave(ctx context.Context) (_node int, err e
 	}
 	if value, ok := _u.mutation.AddedMonthlyUsageUsd(); ok {
 		_spec.AddField(usersubscription.FieldMonthlyUsageUsd, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.PackageSnapshot(); ok {
+		_spec.SetField(usersubscription.FieldPackageSnapshot, field.TypeJSON, value)
+	}
+	if _u.mutation.PackageSnapshotCleared() {
+		_spec.ClearField(usersubscription.FieldPackageSnapshot, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.TotalUsageUsd(); ok {
+		_spec.SetField(usersubscription.FieldTotalUsageUsd, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedTotalUsageUsd(); ok {
+		_spec.AddField(usersubscription.FieldTotalUsageUsd, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.PurchaseOrderID(); ok {
+		_spec.SetField(usersubscription.FieldPurchaseOrderID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPurchaseOrderID(); ok {
+		_spec.AddField(usersubscription.FieldPurchaseOrderID, field.TypeInt64, value)
+	}
+	if _u.mutation.PurchaseOrderIDCleared() {
+		_spec.ClearField(usersubscription.FieldPurchaseOrderID, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.AssignedAt(); ok {
 		_spec.SetField(usersubscription.FieldAssignedAt, field.TypeTime, value)
@@ -745,6 +845,12 @@ func (_u *UserSubscriptionUpdateOne) SetNillableStartsAt(v *time.Time) *UserSubs
 	return _u
 }
 
+// ClearStartsAt clears the value of the "starts_at" field.
+func (_u *UserSubscriptionUpdateOne) ClearStartsAt() *UserSubscriptionUpdateOne {
+	_u.mutation.ClearStartsAt()
+	return _u
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (_u *UserSubscriptionUpdateOne) SetExpiresAt(v time.Time) *UserSubscriptionUpdateOne {
 	_u.mutation.SetExpiresAt(v)
@@ -756,6 +862,12 @@ func (_u *UserSubscriptionUpdateOne) SetNillableExpiresAt(v *time.Time) *UserSub
 	if v != nil {
 		_u.SetExpiresAt(*v)
 	}
+	return _u
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (_u *UserSubscriptionUpdateOne) ClearExpiresAt() *UserSubscriptionUpdateOne {
+	_u.mutation.ClearExpiresAt()
 	return _u
 }
 
@@ -893,6 +1005,66 @@ func (_u *UserSubscriptionUpdateOne) SetNillableMonthlyUsageUsd(v *float64) *Use
 // AddMonthlyUsageUsd adds value to the "monthly_usage_usd" field.
 func (_u *UserSubscriptionUpdateOne) AddMonthlyUsageUsd(v float64) *UserSubscriptionUpdateOne {
 	_u.mutation.AddMonthlyUsageUsd(v)
+	return _u
+}
+
+// SetPackageSnapshot sets the "package_snapshot" field.
+func (_u *UserSubscriptionUpdateOne) SetPackageSnapshot(v *domain.SubscriptionPackageSnapshot) *UserSubscriptionUpdateOne {
+	_u.mutation.SetPackageSnapshot(v)
+	return _u
+}
+
+// ClearPackageSnapshot clears the value of the "package_snapshot" field.
+func (_u *UserSubscriptionUpdateOne) ClearPackageSnapshot() *UserSubscriptionUpdateOne {
+	_u.mutation.ClearPackageSnapshot()
+	return _u
+}
+
+// SetTotalUsageUsd sets the "total_usage_usd" field.
+func (_u *UserSubscriptionUpdateOne) SetTotalUsageUsd(v float64) *UserSubscriptionUpdateOne {
+	_u.mutation.ResetTotalUsageUsd()
+	_u.mutation.SetTotalUsageUsd(v)
+	return _u
+}
+
+// SetNillableTotalUsageUsd sets the "total_usage_usd" field if the given value is not nil.
+func (_u *UserSubscriptionUpdateOne) SetNillableTotalUsageUsd(v *float64) *UserSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetTotalUsageUsd(*v)
+	}
+	return _u
+}
+
+// AddTotalUsageUsd adds value to the "total_usage_usd" field.
+func (_u *UserSubscriptionUpdateOne) AddTotalUsageUsd(v float64) *UserSubscriptionUpdateOne {
+	_u.mutation.AddTotalUsageUsd(v)
+	return _u
+}
+
+// SetPurchaseOrderID sets the "purchase_order_id" field.
+func (_u *UserSubscriptionUpdateOne) SetPurchaseOrderID(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.ResetPurchaseOrderID()
+	_u.mutation.SetPurchaseOrderID(v)
+	return _u
+}
+
+// SetNillablePurchaseOrderID sets the "purchase_order_id" field if the given value is not nil.
+func (_u *UserSubscriptionUpdateOne) SetNillablePurchaseOrderID(v *int64) *UserSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetPurchaseOrderID(*v)
+	}
+	return _u
+}
+
+// AddPurchaseOrderID adds value to the "purchase_order_id" field.
+func (_u *UserSubscriptionUpdateOne) AddPurchaseOrderID(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.AddPurchaseOrderID(v)
+	return _u
+}
+
+// ClearPurchaseOrderID clears the value of the "purchase_order_id" field.
+func (_u *UserSubscriptionUpdateOne) ClearPurchaseOrderID() *UserSubscriptionUpdateOne {
+	_u.mutation.ClearPurchaseOrderID()
 	return _u
 }
 
@@ -1150,8 +1322,14 @@ func (_u *UserSubscriptionUpdateOne) sqlSave(ctx context.Context) (_node *UserSu
 	if value, ok := _u.mutation.StartsAt(); ok {
 		_spec.SetField(usersubscription.FieldStartsAt, field.TypeTime, value)
 	}
+	if _u.mutation.StartsAtCleared() {
+		_spec.ClearField(usersubscription.FieldStartsAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(usersubscription.FieldExpiresAt, field.TypeTime, value)
+	}
+	if _u.mutation.ExpiresAtCleared() {
+		_spec.ClearField(usersubscription.FieldExpiresAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(usersubscription.FieldStatus, field.TypeString, value)
@@ -1191,6 +1369,27 @@ func (_u *UserSubscriptionUpdateOne) sqlSave(ctx context.Context) (_node *UserSu
 	}
 	if value, ok := _u.mutation.AddedMonthlyUsageUsd(); ok {
 		_spec.AddField(usersubscription.FieldMonthlyUsageUsd, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.PackageSnapshot(); ok {
+		_spec.SetField(usersubscription.FieldPackageSnapshot, field.TypeJSON, value)
+	}
+	if _u.mutation.PackageSnapshotCleared() {
+		_spec.ClearField(usersubscription.FieldPackageSnapshot, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.TotalUsageUsd(); ok {
+		_spec.SetField(usersubscription.FieldTotalUsageUsd, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedTotalUsageUsd(); ok {
+		_spec.AddField(usersubscription.FieldTotalUsageUsd, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.PurchaseOrderID(); ok {
+		_spec.SetField(usersubscription.FieldPurchaseOrderID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPurchaseOrderID(); ok {
+		_spec.AddField(usersubscription.FieldPurchaseOrderID, field.TypeInt64, value)
+	}
+	if _u.mutation.PurchaseOrderIDCleared() {
+		_spec.ClearField(usersubscription.FieldPurchaseOrderID, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.AssignedAt(); ok {
 		_spec.SetField(usersubscription.FieldAssignedAt, field.TypeTime, value)

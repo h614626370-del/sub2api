@@ -995,6 +995,9 @@ func UserSubscriptionFromServiceAdmin(sub *service.UserSubscription) *AdminUserS
 
 func userSubscriptionFromServiceBase(sub *service.UserSubscription) UserSubscription {
 	return UserSubscription{
+		PackageSnapshot:    sub.PackageSnapshot,
+		TotalUsageUSD:      sub.TotalUsageUSD,
+		PurchaseOrderID:    sub.PurchaseOrderID,
 		ID:                 sub.ID,
 		UserID:             sub.UserID,
 		GroupID:            sub.GroupID,

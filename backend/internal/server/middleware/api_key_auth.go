@@ -307,6 +307,26 @@ func apiKeyAuthWithVideos(apiKeyService *service.APIKeyService, subscriptionServ
 			return
 		}
 
+		// Reject unusable keys before a billed request can start a queued term.
+		if !skipBilling {
+			switch apiKey.Status {
+			case service.StatusAPIKeyQuotaExhausted:
+				abortWithAPIKeyQuotaError(c)
+				return
+			case service.StatusAPIKeyExpired:
+				AbortWithError(c, 403, "API_KEY_EXPIRED", "API key 已过期")
+				return
+			}
+			if apiKey.IsExpired() {
+				AbortWithError(c, 403, "API_KEY_EXPIRED", "API key 已过期")
+				return
+			}
+			if apiKey.IsQuotaExhausted() {
+				abortWithAPIKeyQuotaError(c)
+				return
+			}
+		}
+
 		// ── 5. 按端点需要加载订阅 ───────────────────────────────────
 
 		var subscription *service.UserSubscription
@@ -314,7 +334,11 @@ func apiKeyAuthWithVideos(apiKeyService *service.APIKeyService, subscriptionServ
 
 		// 倍率自省和展示结果只读查询不需要订阅数据；/v1/usage 保留原行为。
 		if isSubscriptionType && subscriptionService != nil && !metadataReadRequest {
-			sub, subErr := subscriptionService.GetActiveSubscription(
+			loadSubscription := subscriptionService.GetSubscriptionForRequest
+			if skipBilling {
+				loadSubscription = subscriptionService.GetActiveSubscription
+			}
+			sub, subErr := loadSubscription(
 				c.Request.Context(),
 				apiKey.User.ID,
 				apiKey.Group.ID,
@@ -333,26 +357,6 @@ func apiKeyAuthWithVideos(apiKeyService *service.APIKeyService, subscriptionServ
 		// ── 6. 计费执行（skipBilling 时整块跳过） ────────────────────
 
 		if !skipBilling {
-			// Key 状态检查
-			switch apiKey.Status {
-			case service.StatusAPIKeyQuotaExhausted:
-				abortWithAPIKeyQuotaError(c)
-				return
-			case service.StatusAPIKeyExpired:
-				AbortWithError(c, 403, "API_KEY_EXPIRED", "API key 已过期")
-				return
-			}
-
-			// 运行时过期/配额检查（即使状态是 active，也要检查时间和用量）
-			if apiKey.IsExpired() {
-				AbortWithError(c, 403, "API_KEY_EXPIRED", "API key 已过期")
-				return
-			}
-			if apiKey.IsQuotaExhausted() {
-				abortWithAPIKeyQuotaError(c)
-				return
-			}
-
 			// 订阅模式：验证订阅限额
 			if subscription != nil {
 				needsMaintenance, validateErr := subscriptionService.ValidateAndCheckLimits(subscription, apiKey.Group)
@@ -369,6 +373,7 @@ func apiKeyAuthWithVideos(apiKeyService *service.APIKeyService, subscriptionServ
 					code := "SUBSCRIPTION_INVALID"
 					status := 403
 					if errors.Is(validateErr, service.ErrDailyLimitExceeded) ||
+						errors.Is(validateErr, service.ErrTotalLimitExceeded) ||
 						errors.Is(validateErr, service.ErrWeeklyLimitExceeded) ||
 						errors.Is(validateErr, service.ErrMonthlyLimitExceeded) {
 						code = "USAGE_LIMIT_EXCEEDED"

@@ -540,8 +540,7 @@ func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group 
 		if s.userSubRepo == nil {
 			return false
 		}
-		_, err := s.userSubRepo.GetActiveByUserIDAndGroupID(ctx, user.ID, group.ID)
-		return err == nil // 有有效订阅则允许
+		return HasUsableSubscription(ctx, s.userSubRepo, user.ID, group.ID)
 	}
 	// 标准类型分组：使用原有逻辑
 	return user.CanBindGroup(group.ID, group.IsExclusive)
@@ -1323,7 +1322,7 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 	}
 
 	// 获取用户的所有有效订阅
-	activeSubscriptions, err := s.userSubRepo.ListActiveByUserID(ctx, userID)
+	activeSubscriptions, err := listBindableSubscriptions(ctx, s.userSubRepo, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list active subscriptions: %w", err)
 	}
@@ -1399,7 +1398,7 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 	for _, id := range user.AllowedGroups {
 		allowed[id] = struct{}{}
 	}
-	subscriptions, err := s.userSubRepo.ListActiveByUserID(ctx, userID)
+	subscriptions, err := listBindableSubscriptions(ctx, s.userSubRepo, userID)
 	if err != nil {
 		return nil, false, fmt.Errorf("list active subscriptions: %w", err)
 	}

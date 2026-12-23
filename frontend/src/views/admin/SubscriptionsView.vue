@@ -246,14 +246,35 @@
           </template>
 
           <template #cell-usage="{ row }">
-            <div class="min-w-[280px] space-y-2">
+            <div class="w-64 max-w-full space-y-2 md:w-auto md:min-w-[280px]">
+              <template v-if="row.package_snapshot">
+                <p class="whitespace-normal text-sm font-medium [overflow-wrap:anywhere] md:max-w-[280px]">{{ row.package_snapshot.name }}</p>
+                <div class="usage-meter">
+                  <span class="usage-label">{{ t('userSubscriptions.totalQuota') }}</span>
+                  <div v-if="row.package_snapshot.total_quota_usd != null" class="usage-track" aria-hidden="true">
+                    <div
+                      class="usage-fill"
+                      :class="getProgressClass(row.total_usage_usd, row.package_snapshot.total_quota_usd)"
+                      :style="{ width: getProgressWidth(row.total_usage_usd, row.package_snapshot.total_quota_usd) }"
+                    ></div>
+                  </div>
+                  <span class="usage-amount">
+                    ${{ (row.total_usage_usd ?? 0).toFixed(2) }}
+                    <span class="text-gray-400">/</span>
+                    {{ row.package_snapshot.total_quota_usd == null ? t('admin.subscriptions.unlimited') : `$${row.package_snapshot.total_quota_usd.toFixed(2)}` }}
+                  </span>
+                </div>
+                <p class="text-xs text-gray-500">{{ t('userSubscriptions.validityDays', { days: row.package_snapshot.validity_days }) }}</p>
+                <p v-if="row.purchase_order_id" class="text-xs text-gray-500">#{{ row.purchase_order_id }}</p>
+              </template>
+              <template v-else>
               <!-- Daily Usage -->
               <div v-if="row.group?.daily_limit_usd" class="usage-row">
-                <div class="flex items-center gap-2">
+                <div class="usage-meter">
                   <span class="usage-label">{{ t('admin.subscriptions.daily') }}</span>
-                  <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
+                  <div class="usage-track" aria-hidden="true">
                     <div
-                      class="h-1.5 rounded-full transition-all"
+                      class="usage-fill"
                       :class="getProgressClass(row.daily_usage_usd, row.group?.daily_limit_usd)"
                       :style="{
                         width: getProgressWidth(row.daily_usage_usd, row.group?.daily_limit_usd)
@@ -286,11 +307,11 @@
 
               <!-- Weekly Usage -->
               <div v-if="row.group?.weekly_limit_usd" class="usage-row">
-                <div class="flex items-center gap-2">
+                <div class="usage-meter">
                   <span class="usage-label">{{ t('admin.subscriptions.weekly') }}</span>
-                  <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
+                  <div class="usage-track" aria-hidden="true">
                     <div
-                      class="h-1.5 rounded-full transition-all"
+                      class="usage-fill"
                       :class="getProgressClass(row.weekly_usage_usd, row.group?.weekly_limit_usd)"
                       :style="{
                         width: getProgressWidth(row.weekly_usage_usd, row.group?.weekly_limit_usd)
@@ -323,11 +344,11 @@
 
               <!-- Monthly Usage -->
               <div v-if="row.group?.monthly_limit_usd" class="usage-row">
-                <div class="flex items-center gap-2">
+                <div class="usage-meter">
                   <span class="usage-label">{{ t('admin.subscriptions.monthly') }}</span>
-                  <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
+                  <div class="usage-track" aria-hidden="true">
                     <div
-                      class="h-1.5 rounded-full transition-all"
+                      class="usage-fill"
                       :class="getProgressClass(row.monthly_usage_usd, row.group?.monthly_limit_usd)"
                       :style="{
                         width: getProgressWidth(row.monthly_usage_usd, row.group?.monthly_limit_usd)
@@ -372,10 +393,11 @@
                   {{ t('admin.subscriptions.unlimited') }}
                 </span>
               </div>
+              </template>
             </div>
           </template>
 
-          <template #cell-expires_at="{ value }">
+          <template #cell-expires_at="{ value, row }">
             <div v-if="value">
               <span
                 class="text-sm"
@@ -397,7 +419,7 @@
               </template>
             </div>
             <span v-else class="text-sm text-gray-500">{{
-              t('admin.subscriptions.noExpiration')
+              row.status === 'queued' ? t('userSubscriptions.waitingActivation') : row.package_snapshot ? '-' : t('admin.subscriptions.noExpiration')
             }}</span>
           </template>
 
@@ -412,14 +434,14 @@
                     : 'badge-danger'
               ]"
             >
-              {{ t(`admin.subscriptions.status.${value}`) }}
+              {{ t(`userSubscriptions.status.${value}`) }}
             </span>
           </template>
 
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
               <button
-                v-if="row.status === 'active' || row.status === 'expired'"
+                v-if="!row.package_snapshot && (row.status === 'active' || row.status === 'expired')"
                 @click="handleExtend(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
               >
@@ -427,7 +449,7 @@
                 <span class="text-xs">{{ t('admin.subscriptions.adjust') }}</span>
               </button>
               <button
-                v-if="row.status === 'active'"
+                v-if="!row.package_snapshot && row.status === 'active'"
                 @click="handleResetQuota(row)"
                 :disabled="resettingQuota && resettingSubscription?.id === row.id"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/20 dark:hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
@@ -436,7 +458,7 @@
                 <span class="text-xs">{{ t('admin.subscriptions.resetQuota') }}</span>
               </button>
               <button
-                v-if="row.status === 'active'"
+                v-if="['active', 'queued', 'suspended'].includes(row.status)"
                 @click="handleRevoke(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
               >
@@ -740,7 +762,7 @@
     <ConfirmDialog
       :show="showRestoreDialog"
       :title="t('admin.subscriptions.restoreSubscription')"
-      :message="t('admin.subscriptions.restoreConfirm', { user: restoringSubscription?.user?.email })"
+      :message="t(restoringSubscription?.package_snapshot ? 'admin.subscriptions.restorePackageConfirm' : 'admin.subscriptions.restoreConfirm', { user: restoringSubscription?.user?.email })"
       :confirm-text="t('admin.subscriptions.restore')"
       :cancel-text="t('common.cancel')"
       @confirm="confirmRestore"
@@ -1003,6 +1025,10 @@ const columnDropdownRef = ref<HTMLElement | null>(null)
 const statusOptions = computed(() => [
   { value: '', label: t('admin.subscriptions.allStatus') },
   { value: 'active', label: t('admin.subscriptions.status.active') },
+  { value: 'queued', label: t('userSubscriptions.status.queued') },
+  { value: 'exhausted', label: t('userSubscriptions.status.exhausted') },
+  { value: 'refunding', label: t('userSubscriptions.status.refunding') },
+  { value: 'refunded', label: t('userSubscriptions.status.refunded') },
   { value: 'expired', label: t('admin.subscriptions.status.expired') },
   { value: 'revoked', label: t('admin.subscriptions.status.revoked') }
 ])
@@ -1020,9 +1046,9 @@ const bulkSubscriptions = ref<UserSubscription[]>([])
 const bulkTargets = computed(() => {
   const selected = subscriptions.value.filter((subscription) => selectedIds.value.includes(subscription.id))
   return {
-    extend: selected.filter((subscription) => ['active', 'expired'].includes(subscription.status)),
-    reset_quota: selected.filter((subscription) => subscription.status === 'active'),
-    revoke: selected.filter((subscription) => subscription.status === 'active'),
+    extend: selected.filter((subscription) => !subscription.package_snapshot && ['active', 'expired'].includes(subscription.status)),
+    reset_quota: selected.filter((subscription) => !subscription.package_snapshot && subscription.status === 'active'),
+    revoke: selected.filter((subscription) => ['active', 'queued', 'suspended'].includes(subscription.status)),
     restore: selected.filter((subscription) => subscription.status === 'revoked')
   }
 })
@@ -1630,15 +1656,27 @@ onUnmounted(() => {
   @apply space-y-1;
 }
 
+.usage-meter {
+  @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 md:grid-cols-[auto_minmax(0,1fr)_auto];
+}
+
 .usage-label {
-  @apply w-10 flex-shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400;
+  @apply whitespace-normal text-left text-xs font-medium text-gray-500 dark:text-gray-400 md:min-w-10;
+}
+
+.usage-track {
+  @apply col-span-2 row-start-2 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600 md:col-span-1 md:col-start-2 md:row-start-1;
+}
+
+.usage-fill {
+  @apply h-full rounded-full transition-all;
 }
 
 .usage-amount {
-  @apply whitespace-nowrap text-xs tabular-nums text-gray-600 dark:text-gray-300;
+  @apply col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-gray-600 dark:text-gray-300 md:col-start-3 md:min-w-28;
 }
 
 .reset-info {
-  @apply flex items-center gap-1 pl-12 text-[10px] text-blue-600 dark:text-blue-400;
+  @apply flex items-center justify-end gap-1 text-[10px] text-blue-600 dark:text-blue-400 md:justify-start md:pl-12;
 }
 </style>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"math"
 	"math/rand/v2"
 	"strconv"
 	"strings"
@@ -30,16 +31,19 @@ type SubscriptionRenewalMode string
 const (
 	SubscriptionRenewalModeRestart SubscriptionRenewalMode = "restart"
 	SubscriptionRenewalModeExtend  SubscriptionRenewalMode = "extend"
+	SubscriptionRenewalModeQueue   SubscriptionRenewalMode = "queue"
 )
 
 func NormalizeSubscriptionRenewalMode(raw string) (SubscriptionRenewalMode, error) {
 	switch SubscriptionRenewalMode(strings.TrimSpace(raw)) {
+	case SubscriptionRenewalModeQueue:
+		return SubscriptionRenewalModeQueue, nil
 	case "", SubscriptionRenewalModeRestart:
 		return SubscriptionRenewalModeRestart, nil
 	case SubscriptionRenewalModeExtend:
 		return SubscriptionRenewalModeExtend, nil
 	default:
-		return "", infraerrors.BadRequest("INVALID_RENEWAL_MODE", "renewal_mode must be 'restart' or 'extend'")
+		return "", infraerrors.BadRequest("INVALID_RENEWAL_MODE", "renewal_mode must be 'queue', 'restart' or 'extend'")
 	}
 }
 
@@ -56,6 +60,7 @@ var (
 	ErrDailyLimitExceeded          = infraerrors.TooManyRequests("DAILY_LIMIT_EXCEEDED", "daily usage limit exceeded")
 	ErrWeeklyLimitExceeded         = infraerrors.TooManyRequests("WEEKLY_LIMIT_EXCEEDED", "weekly usage limit exceeded")
 	ErrMonthlyLimitExceeded        = infraerrors.TooManyRequests("MONTHLY_LIMIT_EXCEEDED", "monthly usage limit exceeded")
+	ErrTotalLimitExceeded          = infraerrors.TooManyRequests("TOTAL_LIMIT_EXCEEDED", "subscription package total quota exhausted")
 	ErrSubscriptionNilInput        = infraerrors.BadRequest("SUBSCRIPTION_NIL_INPUT", "subscription input cannot be nil")
 	ErrAdjustWouldExpire           = infraerrors.BadRequest("ADJUST_WOULD_EXPIRE", "adjustment would result in expired subscription (remaining days must be > 0)")
 )
@@ -218,7 +223,7 @@ type AssignSubscriptionInput struct {
 	Notes        string
 }
 
-// AssignSubscription 分配订阅给用户（不允许重复分配）
+// AssignSubscription 分配独立订阅包，加入用户对应分组的队列。
 func (s *SubscriptionService) AssignSubscription(ctx context.Context, input *AssignSubscriptionInput) (*UserSubscription, error) {
 	sub, _, err := s.assignSubscriptionWithReuse(ctx, input)
 	if err != nil {
@@ -238,6 +243,12 @@ func (s *SubscriptionService) AssignOrExtendSubscription(ctx context.Context, in
 }
 
 func (s *SubscriptionService) assignOrExtendSubscription(ctx context.Context, input *AssignSubscriptionInput, deferCacheInvalidation bool) (*UserSubscription, bool, error) {
+	return s.withAssignmentQueue(ctx, input, func(txCtx context.Context) (*UserSubscription, bool, error) {
+		return s.assignOrExtendSubscriptionInQueue(txCtx, input, deferCacheInvalidation)
+	})
+}
+
+func (s *SubscriptionService) assignOrExtendSubscriptionInQueue(ctx context.Context, input *AssignSubscriptionInput, deferCacheInvalidation bool) (*UserSubscription, bool, error) {
 	// 检查分组是否存在且为订阅类型
 	group, err := s.groupRepo.GetByID(ctx, input.GroupID)
 	if err != nil {
@@ -245,6 +256,9 @@ func (s *SubscriptionService) assignOrExtendSubscription(ctx context.Context, in
 	}
 	if !group.IsSubscriptionType() {
 		return nil, false, ErrGroupNotSubscriptionType
+	}
+	if queued, err := s.enqueueGrantForPackageUser(ctx, input, group); err != nil || queued != nil {
+		return queued, false, err
 	}
 
 	// 查询是否已有订阅
@@ -599,6 +613,12 @@ func (s *SubscriptionService) BulkAssignSubscription(ctx context.Context, input 
 }
 
 func (s *SubscriptionService) assignSubscriptionWithReuse(ctx context.Context, input *AssignSubscriptionInput) (*UserSubscription, bool, error) {
+	return s.withAssignmentQueue(ctx, input, func(txCtx context.Context) (*UserSubscription, bool, error) {
+		return s.assignSubscriptionWithReuseInQueue(txCtx, input)
+	})
+}
+
+func (s *SubscriptionService) assignSubscriptionWithReuseInQueue(ctx context.Context, input *AssignSubscriptionInput) (*UserSubscription, bool, error) {
 	// 检查分组是否存在且为订阅类型
 	group, err := s.groupRepo.GetByID(ctx, input.GroupID)
 	if err != nil {
@@ -606,6 +626,9 @@ func (s *SubscriptionService) assignSubscriptionWithReuse(ctx context.Context, i
 	}
 	if !group.IsSubscriptionType() {
 		return nil, false, ErrGroupNotSubscriptionType
+	}
+	if queued, err := s.enqueueGrantedPackage(ctx, input, group); err != nil || queued != nil {
+		return queued, false, err
 	}
 
 	// 检查是否已存在订阅；若已存在，则按幂等成功返回现有订阅
@@ -699,8 +722,17 @@ func (s *SubscriptionService) RevokeSubscription(ctx context.Context, subscripti
 		return err
 	}
 
-	if err := s.userSubRepo.Delete(ctx, subscriptionID); err != nil {
-		return err
+	if sub.PackageSnapshot != nil {
+		if sub.Status != SubscriptionStatusActive && sub.Status != SubscriptionStatusQueued && sub.Status != SubscriptionStatusSuspended {
+			return ErrSubscriptionNotRevoked
+		}
+		if err := s.userSubRepo.(SubscriptionPackageRepository).SetPackageStatus(ctx, subscriptionID, sub.Status, SubscriptionStatusRevoked); err != nil {
+			return err
+		}
+	} else {
+		if err := s.userSubRepo.Delete(ctx, subscriptionID); err != nil {
+			return err
+		}
 	}
 
 	if err := s.invalidateSubscriptionCaches(sub.UserID, sub.GroupID); err != nil {
@@ -717,6 +749,15 @@ func (s *SubscriptionService) RestoreSubscription(ctx context.Context, subscript
 		return nil, err
 	}
 	if sub.DeletedAt == nil {
+		if sub.PackageSnapshot != nil && sub.Status == SubscriptionStatusRevoked {
+			if err := s.userSubRepo.(SubscriptionPackageRepository).SetPackageStatus(ctx, sub.ID, SubscriptionStatusRevoked, SubscriptionStatusQueued); err != nil {
+				return nil, err
+			}
+			if err := s.invalidateSubscriptionCaches(sub.UserID, sub.GroupID); err != nil {
+				return nil, err
+			}
+			return s.userSubRepo.GetByID(ctx, sub.ID)
+		}
 		return nil, ErrSubscriptionNotRevoked
 	}
 	if sub.Status == SubscriptionStatusConverted {
@@ -757,6 +798,9 @@ func (s *SubscriptionService) ExtendSubscription(ctx context.Context, subscripti
 		sub, err := s.userSubRepo.GetByIDForUpdate(txCtx, subscriptionID)
 		if err != nil {
 			return ErrSubscriptionNotFound
+		}
+		if sub.PackageSnapshot != nil {
+			return infraerrors.BadRequest("PACKAGE_TERM_IMMUTABLE", "purchase a new package to queue another term")
 		}
 
 		// 限制调整天数范围
@@ -841,6 +885,9 @@ func (s *SubscriptionService) GetByID(ctx context.Context, id int64) (*UserSubsc
 // 使用 L1 缓存 + singleflight 加速中间件热路径。
 // 返回缓存对象的浅拷贝，调用方可安全修改字段而不会污染缓存或触发 data race。
 func (s *SubscriptionService) GetActiveSubscription(ctx context.Context, userID, groupID int64) (*UserSubscription, error) {
+	if _, ok := s.userSubRepo.(SubscriptionPackageRepository); ok {
+		return s.userSubRepo.GetActiveByUserIDAndGroupID(ctx, userID, groupID)
+	}
 	key := subCacheKey(userID, groupID)
 
 	// L1 缓存命中：返回浅拷贝
@@ -894,8 +941,14 @@ func (s *SubscriptionService) ListActiveUserSubscriptions(ctx context.Context, u
 	if err != nil {
 		return nil, err
 	}
-	normalizeExpiredWindows(subs)
-	return subs, nil
+	current := make([]UserSubscription, 0, len(subs))
+	for _, sub := range subs {
+		if sub.Status == SubscriptionStatusActive {
+			current = append(current, sub)
+		}
+	}
+	normalizeExpiredWindows(current)
+	return current, nil
 }
 
 // ListGroupSubscriptions 获取分组的所有订阅
@@ -960,6 +1013,8 @@ func normalizeSubscriptionStatus(subs []UserSubscription) {
 		sub := &subs[i]
 		if sub.Status == SubscriptionStatusActive && !sub.ExpiresAt.After(now) {
 			sub.Status = SubscriptionStatusExpired
+		} else if sub.Status == SubscriptionStatusActive && sub.QueueExhaustedAt(now) {
+			sub.Status = SubscriptionStatusExhausted
 		}
 	}
 }
@@ -975,6 +1030,9 @@ func (s *SubscriptionService) CheckAndActivateWindow(ctx context.Context, sub *U
 }
 
 func (s *SubscriptionService) checkAndActivateWindowAt(ctx context.Context, sub *UserSubscription, now time.Time) error {
+	if sub.PackageSnapshot != nil {
+		return nil
+	}
 	if sub.IsWindowActivated() {
 		return nil
 	}
@@ -992,6 +1050,9 @@ func (s *SubscriptionService) AdminResetQuota(ctx context.Context, subscriptionI
 	sub, err := s.userSubRepo.GetByID(ctx, subscriptionID)
 	if err != nil {
 		return nil, err
+	}
+	if sub.PackageSnapshot != nil {
+		return nil, infraerrors.BadRequest("PACKAGE_HAS_NO_RESET_WINDOWS", "package total quota does not reset")
 	}
 	now := s.now()
 	// 日窗口锚点取当天 0 点：手动重置只清空用量，不改变“每天 0 点刷新”的节奏。
@@ -1012,6 +1073,9 @@ func (s *SubscriptionService) AdminResetQuota(ctx context.Context, subscriptionI
 
 // CheckAndResetWindows 检查并重置过期的窗口
 func (s *SubscriptionService) CheckAndResetWindows(ctx context.Context, sub *UserSubscription) error {
+	if sub.PackageSnapshot != nil {
+		return nil
+	}
 	now := s.now()
 	needsInvalidateCache := false
 
@@ -1081,6 +1145,7 @@ func (s *SubscriptionService) EnsureWindowMaintenance(ctx context.Context, sub *
 	if err != nil {
 		return nil, err
 	}
+	refreshed.QueueAdmission = sub.QueueAdmission
 	s.InvalidateSubCacheSync(sub.UserID, sub.GroupID)
 	return refreshed, nil
 }
@@ -1095,6 +1160,9 @@ func (s *SubscriptionService) CheckUsageLimits(ctx context.Context, sub *UserSub
 		return ErrWeeklyLimitExceeded
 	}
 	if !sub.CheckMonthlyLimit(group, additionalCost) {
+		if sub.PackageSnapshot != nil {
+			return ErrTotalLimitExceeded
+		}
 		return ErrMonthlyLimitExceeded
 	}
 	return nil
@@ -1112,8 +1180,23 @@ func (s *SubscriptionService) ValidateAndCheckLimits(sub *UserSubscription, grou
 	if sub.Status == SubscriptionStatusSuspended {
 		return false, ErrSubscriptionSuspended
 	}
+	if sub.Status == SubscriptionStatusExhausted {
+		if sub.PackageSnapshot != nil {
+			return false, ErrTotalLimitExceeded
+		}
+		return false, ErrMonthlyLimitExceeded
+	}
+	if sub.Status != SubscriptionStatusActive {
+		return false, ErrSubscriptionSuspended
+	}
 	if !sub.ExpiresAt.After(now) {
 		return false, ErrSubscriptionExpired
+	}
+	if sub.PackageSnapshot != nil {
+		if !sub.CheckMonthlyLimit(group, 0) {
+			return false, ErrTotalLimitExceeded
+		}
+		return false, nil
 	}
 
 	// 2. 内存中修正过期窗口的用量，确保预检查不会误拒绝用户。
@@ -1197,6 +1280,7 @@ func (s *SubscriptionService) RecordUsage(ctx context.Context, subscriptionID in
 
 // SubscriptionProgress 订阅进度
 type SubscriptionProgress struct {
+	Total         *UsageWindowProgress `json:"total,omitempty"`
 	ID            int64                `json:"id"`
 	GroupName     string               `json:"group_name"`
 	ExpiresAt     time.Time            `json:"expires_at"`
@@ -1256,6 +1340,17 @@ func (s *SubscriptionService) calculateProgress(sub *UserSubscription, group *Gr
 		GroupName:     group.Name,
 		ExpiresAt:     sub.ExpiresAt,
 		ExpiresInDays: sub.DaysRemaining(),
+	}
+	if sub.PackageSnapshot != nil {
+		if limit := sub.PackageSnapshot.TotalQuotaUSD; limit != nil && *limit > 0 {
+			progress.Total = &UsageWindowProgress{
+				LimitUSD: *limit, UsedUSD: sub.TotalUsageUSD,
+				RemainingUSD: math.Max(0, *limit-sub.TotalUsageUSD),
+				Percentage:   min(100, sub.TotalUsageUSD / *limit * 100),
+				WindowStart:  sub.StartsAt, ResetsAt: sub.ExpiresAt,
+			}
+		}
+		return progress
 	}
 
 	// 日进度

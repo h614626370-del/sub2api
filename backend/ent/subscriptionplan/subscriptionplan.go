@@ -27,6 +27,8 @@ const (
 	FieldCurrency = "currency"
 	// FieldValidityDays holds the string denoting the validity_days field in the database.
 	FieldValidityDays = "validity_days"
+	// FieldTotalQuotaUsd holds the string denoting the total_quota_usd field in the database.
+	FieldTotalQuotaUsd = "total_quota_usd"
 	// FieldValidityUnit holds the string denoting the validity_unit field in the database.
 	FieldValidityUnit = "validity_unit"
 	// FieldFeatures holds the string denoting the features field in the database.
@@ -55,6 +57,7 @@ var Columns = []string{
 	FieldOriginalPrice,
 	FieldCurrency,
 	FieldValidityDays,
+	FieldTotalQuotaUsd,
 	FieldValidityUnit,
 	FieldFeatures,
 	FieldProductName,
@@ -148,6 +151,11 @@ func ByCurrency(opts ...sql.OrderTermOption) OrderOption {
 // ByValidityDays orders the results by the validity_days field.
 func ByValidityDays(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldValidityDays, opts...).ToFunc()
+}
+
+// ByTotalQuotaUsd orders the results by the total_quota_usd field.
+func ByTotalQuotaUsd(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTotalQuotaUsd, opts...).ToFunc()
 }
 
 // ByValidityUnit orders the results by the validity_unit field.

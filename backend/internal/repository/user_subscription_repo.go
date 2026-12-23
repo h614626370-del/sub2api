@@ -38,7 +38,12 @@ func (r *userSubscriptionRepository) Create(ctx context.Context, sub *service.Us
 		SetDailyUsageUsd(sub.DailyUsageUSD).
 		SetWeeklyUsageUsd(sub.WeeklyUsageUSD).
 		SetMonthlyUsageUsd(sub.MonthlyUsageUSD).
+		SetTotalUsageUsd(sub.TotalUsageUSD).
+		SetNillablePurchaseOrderID(sub.PurchaseOrderID).
 		SetNillableAssignedBy(sub.AssignedBy)
+	if sub.PackageSnapshot != nil {
+		builder.SetPackageSnapshot(sub.PackageSnapshot)
+	}
 
 	if sub.StartsAt.IsZero() {
 		builder.SetStartsAt(time.Now())
@@ -105,7 +110,7 @@ func (r *userSubscriptionRepository) GetByIDIncludeDeleted(ctx context.Context, 
 func (r *userSubscriptionRepository) GetByUserIDAndGroupID(ctx context.Context, userID, groupID int64) (*service.UserSubscription, error) {
 	client := clientFromContext(ctx, r.client)
 	m, err := client.UserSubscription.Query().
-		Where(usersubscription.UserIDEQ(userID), usersubscription.GroupIDEQ(groupID)).
+		Where(usersubscription.UserIDEQ(userID), usersubscription.GroupIDEQ(groupID), usersubscription.PackageSnapshotIsNil()).
 		WithGroup().
 		Only(ctx)
 	if err != nil {
@@ -186,10 +191,11 @@ func (r *userSubscriptionRepository) Restore(ctx context.Context, subscriptionID
 func (r *userSubscriptionRepository) ListByUserID(ctx context.Context, userID int64) ([]service.UserSubscription, error) {
 	client := clientFromContext(ctx, r.client)
 	subs, err := client.UserSubscription.Query().
-		Where(usersubscription.UserIDEQ(userID)).
+		Where(usersubscription.UserIDEQ(userID),
+			usersubscription.Or(usersubscription.DeletedAtIsNil(), usersubscription.PackageSnapshotNotNil())).
 		WithGroup().
 		Order(dbent.Desc(usersubscription.FieldCreatedAt)).
-		All(ctx)
+		All(mixins.SkipSoftDelete(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +282,7 @@ func (r *userSubscriptionRepository) List(ctx context.Context, params pagination
 		)
 	case service.SubscriptionStatusRevoked:
 		// Revoked is a DTO/API display state backed by user_subscriptions.deleted_at.
-		q = q.Where(usersubscription.DeletedAtNotNil())
+		q = q.Where(usersubscription.Or(usersubscription.DeletedAtNotNil(), usersubscription.StatusEQ(service.SubscriptionStatusRevoked)))
 	case "":
 		// No filter. Use SkipSoftDelete below so admin "all status" includes revoked history.
 	default:
@@ -476,10 +482,11 @@ func (r *userSubscriptionRepository) IncrementUsage(ctx context.Context, id int6
 			daily_usage_usd = us.daily_usage_usd + $1,
 			weekly_usage_usd = us.weekly_usage_usd + $1,
 			monthly_usage_usd = us.monthly_usage_usd + $1,
+			total_usage_usd = us.total_usage_usd + $1,
 			updated_at = NOW()
 		FROM groups g
 		WHERE us.id = $2
-			AND us.deleted_at IS NULL
+			AND (us.deleted_at IS NULL OR us.package_snapshot IS NOT NULL)
 			AND us.group_id = g.id
 			AND g.deleted_at IS NULL
 	`
@@ -654,6 +661,9 @@ func userSubscriptionEntityToServiceWithStatusMapping(m *dbent.UserSubscription,
 		DailyUsageUSD:      m.DailyUsageUsd,
 		WeeklyUsageUSD:     m.WeeklyUsageUsd,
 		MonthlyUsageUSD:    m.MonthlyUsageUsd,
+		PackageSnapshot:    m.PackageSnapshot,
+		TotalUsageUSD:      m.TotalUsageUsd,
+		PurchaseOrderID:    m.PurchaseOrderID,
 		AssignedBy:         m.AssignedBy,
 		AssignedAt:         m.AssignedAt,
 		Notes:              derefString(m.Notes),
