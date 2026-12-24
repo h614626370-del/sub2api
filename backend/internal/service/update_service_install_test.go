@@ -198,12 +198,11 @@ func runUpdateInstallScenario(t *testing.T, scenario string) {
 	}
 	update := func() error { return svc.PerformUpdate(context.Background()) }
 	if scenario == "automatic-update" {
-		payload := []byte("new release binary")
 		var archive bytes.Buffer
 		gzipWriter := gzip.NewWriter(&archive)
 		tarWriter := tar.NewWriter(gzipWriter)
-		require.NoError(t, tarWriter.WriteHeader(&tar.Header{Name: "sub2api", Mode: 0755, Size: int64(len(payload))}))
-		_, err := tarWriter.Write(payload)
+		require.NoError(t, tarWriter.WriteHeader(&tar.Header{Name: "sub2api", Mode: 0755, Size: int64(len(binary))}))
+		_, err := tarWriter.Write(binary)
 		require.NoError(t, err)
 		require.NoError(t, tarWriter.Close())
 		require.NoError(t, gzipWriter.Close())
@@ -225,7 +224,7 @@ func runUpdateInstallScenario(t *testing.T, scenario string) {
 		require.Equal(t, baseURL+name, client.downloadURL)
 		installed, err := os.ReadFile(executable)
 		require.NoError(t, err)
-		require.Equal(t, payload, installed)
+		require.Equal(t, binary, installed)
 		require.FileExists(t, executable+".backup")
 		return
 	}
