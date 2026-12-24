@@ -36,6 +36,8 @@ type SystemSettings struct {
 	OpenAICodexTicketFailClosed         bool                            `json:"openai_codex_ticket_fail_closed"`
 	OpenAICodexTicketStrategy           string                          `json:"openai_codex_ticket_strategy"`
 	RegistrationEnabled                 bool                            `json:"registration_enabled"`
+	EmailCodeProtectionRevision         string                          `json:"email_code_protection_revision"`
+	EmailCodeProtection                 service.EmailCodeProtection     `json:"email_code_protection"`
 	LoginRateLimitEnabled               bool                            `json:"login_rate_limit_enabled"`
 	RegistrationIPLimitEnabled          bool                            `json:"registration_ip_limit_enabled"`
 	PrismBrowserEnabled                 bool                            `json:"prism_browser_enabled"`
@@ -617,6 +619,8 @@ type RectifierSettings struct {
 
 // BetaPolicyRule Beta 策略规则 DTO
 type BetaPolicyRule struct {
+	AllowAccountIDs      []int64  `json:"allow_account_ids,omitempty"`
+	AllowGroupIDs        []int64  `json:"allow_group_ids,omitempty"`
 	BetaToken            string   `json:"beta_token"`
 	Action               string   `json:"action"`
 	Scope                string   `json:"scope"`

@@ -89,6 +89,8 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	autoCreditRepository := repository.NewAutoCreditRepository(db)
 	groupAntiDistillationCache := repository.NewGroupAntiDistillationCache(redisClient)
 	groupAntiDistillationService := service.NewGroupAntiDistillationService(settingRepository, groupRepository, groupAntiDistillationCache, userRepository, emailService)
+	accountAntiDistillationCache := repository.NewAccountAntiDistillationCache(redisClient)
+	accountAntiDistillationService := service.NewAccountAntiDistillationService(settingRepository, accountRepository, accountAntiDistillationCache)
 	teamRepository := repository.NewTeamRepository(db)
 	scopedAdminKeyRepository := repository.NewScopedAdminKeyRepository(db)
 	proxyRepository := repository.NewProxyRepository(client, db)
@@ -97,7 +99,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	teamService := service.ProvideTeamService(teamRepository, billingCacheService, settingService, emailQueueService)
 	subsiteRepository := repository.NewSubsiteRepository(db)
 	subsiteService := service.NewSubsiteService(subsiteRepository, settingService)
-	apiKeyService, err := service.ProvideAPIKeyServiceWithGroupProtection(apiKeyRepository, userRepository, groupRepository, userSubscriptionRepository, userGroupRateRepository, apiKeyCache, configConfig, billingCacheService, concurrencyService, regionalAuthAuthority, autoCreditRepository, groupAntiDistillationService, settingRepository, teamService, subsiteService, db)
+	apiKeyService, err := service.ProvideAPIKeyServiceWithGroupProtection(apiKeyRepository, userRepository, groupRepository, userSubscriptionRepository, userGroupRateRepository, apiKeyCache, configConfig, billingCacheService, concurrencyService, regionalAuthAuthority, autoCreditRepository, groupAntiDistillationService, settingRepository, accountAntiDistillationService, teamService, subsiteService, db)
 	if err != nil {
 		return nil, err
 	}
@@ -171,6 +173,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	safetyPromptStore := service.NewSafetyPromptStore()
 	openAIGatewayDependencies := service.OpenAIGatewayDependencies{
 		GroupProtection:   groupAntiDistillationService,
+		AccountProtection: accountAntiDistillationService,
 		TimezoneProber:    proxyExitInfoProber,
 		RegionalMetering:  regionalMetering,
 		Accounts:          accountRepository,
@@ -219,7 +222,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	pelicanShowcaseRepository := repository.NewPelicanShowcaseRepository(db)
 	pelicanExternalShowcaseRepository := repository.NewPelicanExternalShowcaseRepository(db)
 	pelicanSelfTestRepository := repository.NewPelicanSelfTestRepository(db)
-	pelicanShowcaseService := service.ProvidePelicanShowcaseServiceWithExternal(pelicanShowcaseRepository, pelicanExternalShowcaseRepository, settingService, groupRepository, secretEncryptor, configConfig, pelicanSelfTestRepository, accountTestService, apiKeyService, gatewayService, billingService)
+	pelicanShowcaseService := service.ProvidePelicanShowcaseServiceWithExternal(pelicanShowcaseRepository, pelicanExternalShowcaseRepository, settingService, groupRepository, secretEncryptor, configConfig, pelicanSelfTestRepository, apiKeyService, gatewayService, billingService)
 	pelicanGroupTestService := service.NewPelicanGroupTestService(pelicanGroupTestRepository, groupRepository, gatewayService, openAIGatewayService, concurrencyService, accountTestService, pelicanShowcaseService, billingService)
 	channelMonitorV2Service := service.ProvideChannelMonitorV2Service(channelMonitorV2Repository, settingService, pelicanGroupTestService)
 	qqbotService := service.ProvideQQBotService(db, secretEncryptor, configConfig, apiKeyAuthCacheInvalidator, billingCacheService, emailService, settingService, userRepository, channelMonitorV2Service, groupRepository, channelRepository, channelService, modelPricingResolver, billingService, userGroupRateRepository, apiKeyService, accountRepository)
@@ -326,7 +329,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	crsSyncService := service.ProvideCRSSyncService(accountRepository, proxyRepository, oAuthService, openAIOAuthService, geminiOAuthService, configConfig, settingService, groupRepository)
 	accountPerformanceRepository := repository.ProvideAccountPerformanceRepository(db, redisClient, configConfig, accountRepository)
 	accountPerformanceService := service.ProvideAccountPerformanceService(accountPerformanceRepository, configConfig)
-	accountHandler := admin.ProvideAccountHandler(configConfig, adminService, oAuthService, openAIOAuthService, geminiOAuthService, antigravityOAuthService, grokOAuthService, rateLimitService, accountUsageService, accountTestService, concurrencyService, crsSyncService, sessionLimitCache, rpmCache, compositeTokenCacheInvalidator, grokQuotaService, accountPerformanceService)
+	accountHandler := admin.ProvideAccountHandler(configConfig, adminService, oAuthService, openAIOAuthService, geminiOAuthService, antigravityOAuthService, grokOAuthService, rateLimitService, accountUsageService, accountTestService, concurrencyService, crsSyncService, sessionLimitCache, rpmCache, compositeTokenCacheInvalidator, grokQuotaService, accountPerformanceService, accountAntiDistillationService)
 	openAIOAuthReauthRepository := repository.NewOpenAIOAuthReauthRepository(db)
 	openAISessionExportRepository := repository.NewOpenAISessionExportRepository(db)
 	openAICredentialEncryptor := repository.NewOpenAICredentialEncryptor(configConfig, secretEncryptor, db)
@@ -383,7 +386,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	scheduledTestPlanRepository := repository.NewScheduledTestPlanRepository(db)
 	scheduledTestResultRepository := repository.NewScheduledTestResultRepository(db)
 	qualityRuleTemplateRepository := repository.NewQualityRuleTemplateRepository(client, db)
-	scheduledTestService := service.ProvideScheduledTestService(scheduledTestPlanRepository, scheduledTestResultRepository, qualityRuleTemplateRepository, accountTestService)
+	scheduledTestService := service.ProvideScheduledTestServiceWithSettings(scheduledTestPlanRepository, scheduledTestResultRepository, qualityRuleTemplateRepository, accountTestService, settingRepository)
 	scheduledTestHandler := admin.NewScheduledTestHandler(scheduledTestService)
 	pelicanGroupTestHandler := admin.NewPelicanGroupTestHandler(pelicanGroupTestService)
 	controlledExperimentRepository := repository.NewControlledExperimentRepository(db)
@@ -431,8 +434,10 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	availableChannelHandler := handler.NewAvailableChannelHandler(channelService, apiKeyService, settingService)
 	pelicanShowcaseHandler := handler.NewPelicanShowcaseHandler(pelicanShowcaseService)
 	supportTicketRepository := repository.NewSupportTicketRepository(db)
-	supportTicketService := service.NewSupportTicketService(supportTicketRepository, settingService)
-	supportTicketHandler := handler.NewSupportTicketHandler(supportTicketService)
+	supportTicketAIReviewStore := repository.NewSupportTicketAIReviewRepository(db)
+	supportTicketAIReviewService := service.NewSupportTicketAIReviewService(supportTicketAIReviewStore, supportTicketRepository, settingService, accountRepository, groupRepository, concurrencyService, accountTestService)
+	supportTicketService := service.ProvideSupportTicketService(supportTicketRepository, settingService, configConfig, supportTicketAIReviewService)
+	supportTicketHandler := handler.ProvideSupportTicketHandler(supportTicketService, supportTicketAIReviewService)
 	modelPlazaService := service.NewModelPlazaService(channelRepository, groupRepository, pricingService, billingService, modelPricingResolver, gatewayService)
 	modelPlazaPerformanceRepository := repository.NewModelPlazaPerformanceRepository(db)
 	modelPlazaPerformanceService := service.NewModelPlazaPerformanceService(modelPlazaService, modelPlazaPerformanceRepository, apiKeyService)

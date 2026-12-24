@@ -22,6 +22,15 @@ import (
 	"go.uber.org/zap"
 )
 
+// ProvideSupportTicketService builds the ticket service with its image
+// attachment store rooted at the configured directory (#1418).
+func ProvideSupportTicketService(repo SupportTicketRepository, settings *SettingService, cfg *config.Config, review *SupportTicketAIReviewService) *SupportTicketService {
+	svc := NewSupportTicketService(repo, settings)
+	svc.SetAttachmentStore(NewSupportTicketAttachmentStore(ResolveSupportTicketAttachmentsDir(cfg)))
+	svc.SetAIReviewHook(review)
+	return svc
+}
+
 func ProvideGrokOAuthService(proxyRepo ProxyRepository, oauthClient GrokOAuthClient, cfg *config.Config, redisClient *redis.Client) *GrokOAuthService {
 	svc := NewGrokOAuthService(proxyRepo, oauthClient, cfg)
 	// wire.go is depguard-exempt for redis; construct the Redis session store here.
@@ -783,14 +792,29 @@ func ProvideScheduledTestService(
 	resultRepo ScheduledTestResultRepository,
 	templateRepo QualityRuleTemplateRepository,
 	accountTests *AccountTestService,
+	settings ...SettingRepository,
 ) *ScheduledTestService {
 	svc := NewScheduledTestService(planRepo, resultRepo)
 	svc.templateRepo = templateRepo
 	svc.accountTests = accountTests
+	if len(settings) > 0 {
+		svc.settings = settings[0]
+	}
 	if accountTests != nil {
 		svc.qualityModels = svc.accountQualityModels
 	}
 	return svc
+}
+
+// ProvideScheduledTestServiceWithSettings wires settings for strict quality patrol.
+func ProvideScheduledTestServiceWithSettings(
+	planRepo ScheduledTestPlanRepository,
+	resultRepo ScheduledTestResultRepository,
+	templateRepo QualityRuleTemplateRepository,
+	accountTests *AccountTestService,
+	settings SettingRepository,
+) *ScheduledTestService {
+	return ProvideScheduledTestService(planRepo, resultRepo, templateRepo, accountTests, settings)
 }
 
 // ProvideScheduledTestRunnerService creates and starts ScheduledTestRunnerService.
@@ -1062,6 +1086,7 @@ func ProvideAPIKeyServiceWithGroupProtection(
 	cache APIKeyCache, cfg *config.Config, billingCacheService *BillingCacheService,
 	concurrencyService *ConcurrencyService, authority RegionalAuthAuthority,
 	autoCredit AutoCreditRepository, protection *GroupAntiDistillationService, settings SettingRepository,
+	accountProtection *AccountAntiDistillationService,
 	teams *TeamService, sites *SubsiteService, db *sql.DB,
 ) (*APIKeyService, error) {
 	svc, err := ProvideAPIKeyService(apiKeyRepo, userRepo, groupRepo, userSubRepo, userGroupRateRepo, cache, cfg, billingCacheService, concurrencyService, authority, autoCredit)
@@ -1069,6 +1094,7 @@ func ProvideAPIKeyServiceWithGroupProtection(
 		svc.SetCollaboration(teams, sites)
 		svc.AppOAuth = NewAppOAuthService(db, svc)
 		svc.groupAntiDistillation = protection
+		svc.accountAntiDistillation = accountProtection
 		svc.SetGroupPolicy(NewSettingService(settings, nil))
 	}
 	return svc, err
@@ -1088,6 +1114,7 @@ var ProviderSet = wire.NewSet(
 	NewUserService,
 	ProvideAPIKeyServiceWithGroupProtection,
 	NewGroupAntiDistillationService,
+	NewAccountAntiDistillationService,
 	NewSecurityPenaltyService,
 	NewMCPOAuthService,
 	ProvideAPIKeyAuthCacheInvalidator,
@@ -1205,11 +1232,11 @@ var ProviderSet = wire.NewSet(
 	ProvideIdempotencyCoordinator,
 	ProvideSystemOperationLockService,
 	ProvideIdempotencyCleanupService,
-	ProvidePelicanShowcaseService,
+	ProvidePelicanShowcaseServiceWithExternal,
 	NewPelicanGroupTestService,
 	NewControlledExperimentGateway,
 	NewControlledExperimentService,
-	ProvideScheduledTestService,
+	ProvideScheduledTestServiceWithSettings,
 	ProvideScheduledTestRunnerService,
 	NewQualityJudgeService,
 	NewGroupCapacityService,
@@ -1232,7 +1259,8 @@ var ProviderSet = wire.NewSet(
 	ProvideChannelMonitorV2Aggregator,
 	ProvideChannelMonitorV3Service,
 	ProvideChannelMonitorV3Prober,
-	NewSupportTicketService,
+	ProvideSupportTicketService,
+	NewSupportTicketAIReviewService,
 	NewChannelMonitorRequestTemplateService,
 	ProvideUserPlatformQuotaUsageFlusher,
 	NewUsageBillingLaneCombiner,

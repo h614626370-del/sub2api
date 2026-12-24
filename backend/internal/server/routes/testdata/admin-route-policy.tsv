@@ -48,6 +48,8 @@ GET	/api/v1/admin/account-quality-presets	read	admin	none	false	true	-
 POST	/api/v1/admin/account-quality-presets	write	admin	none	false	true	-
 PUT	/api/v1/admin/account-quality-presets/:id	write	admin	none	false	true	-
 GET	/api/v1/admin/account-quality-results	read	admin	none	false	true	-
+GET	/api/v1/admin/account-quality-strict-patrol	read	admin	none	false	true	-
+PUT	/api/v1/admin/account-quality-strict-patrol	write	admin	none	false	true	-
 GET	/api/v1/admin/account-quality-templates	read	admin	none	false	true	-
 POST	/api/v1/admin/account-quality-templates	write	admin	none	false	true	-
 DELETE	/api/v1/admin/account-quality-templates/:id	dangerous	admin	none	false	true	-
@@ -57,6 +59,8 @@ POST	/api/v1/admin/accounts	write	admin	none	true	true	accounts.create
 DELETE	/api/v1/admin/accounts/:id	dangerous	admin	none	true	true	accounts.delete
 GET	/api/v1/admin/accounts/:id	read	admin	none	true	true	accounts.read
 PUT	/api/v1/admin/accounts/:id	write	admin	none	true	true	accounts.credentials,accounts.groups,accounts.models.write,accounts.network,accounts.schedule,accounts.status,accounts.update
+GET	/api/v1/admin/accounts/:id/anti-distillation	read	admin	none	false	true	-
+PUT	/api/v1/admin/accounts/:id/anti-distillation	write	admin	none	false	true	-
 POST	/api/v1/admin/accounts/:id/apply-oauth-credentials	secret	admin	none	true	true	-
 GET	/api/v1/admin/accounts/:id/auth-connections	secret	admin	none	false	true	-
 POST	/api/v1/admin/accounts/:id/auth-connections	secret	admin	none	false	true	-
@@ -740,9 +744,16 @@ POST	/api/v1/admin/subscriptions/bulk-assign	write	admin	none	false	true	subscri
 GET	/api/v1/admin/support-tickets	read	admin	none	false	true	-
 DELETE	/api/v1/admin/support-tickets/:id	dangerous	admin	none	false	true	-
 GET	/api/v1/admin/support-tickets/:id	read	admin	none	false	true	-
+POST	/api/v1/admin/support-tickets/:id/ai-review	write	admin	none	false	true	-
 POST	/api/v1/admin/support-tickets/:id/messages	write	admin	none	false	true	-
 POST	/api/v1/admin/support-tickets/:id/status	write	admin	none	false	true	-
 GET	/api/v1/admin/support-tickets/summary	read	admin	none	false	true	-
+POST	/api/v1/admin/support-tickets/attachments	write	admin	none	false	true	-
+GET	/api/v1/admin/support-tickets/attachments/:attachmentId	read	admin	none	false	true	-
+DELETE	/api/v1/admin/support-tickets/attachments/:attachmentId	write	admin	none	false	true	-
+GET	/api/v1/admin/support-tickets/users/:user_id/ticket-ban	read	admin	none	false	true	-
+POST	/api/v1/admin/support-tickets/users/:user_id/ticket-ban	write	admin	none	false	true	-
+POST	/api/v1/admin/support-tickets/users/:user_id/ticket-temp-ban/clear	write	admin	none	false	true	-
 GET	/api/v1/admin/system/check-updates	read	admin	none	false	true	system.read
 GET	/api/v1/admin/system/mihomo	read	admin	none	false	true	-
 POST	/api/v1/admin/system/mihomo	dangerous	admin	none	false	true	-

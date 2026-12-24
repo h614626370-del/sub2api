@@ -140,7 +140,7 @@ func APIKeyFromService(k *service.APIKey) *APIKey {
 		t := k.Window7dStart.Add(service.RateLimitWindow7d)
 		out.Reset7dAt = &t
 	}
-	if strings.HasPrefix(k.Key, "app:") {
+	if strings.HasPrefix(k.Key, "app:") || strings.HasPrefix(k.Key, "sk-app.") {
 		out.Key = ""
 		out.PelicanSelfTest = service.IsPelicanSelfKey(k.Key, k.UserID)
 	}
@@ -285,6 +285,7 @@ func AccountFromServiceShallow(a *service.Account) *Account {
 		openCodeGoUsage = state
 	}
 	out := &Account{
+		StreamOnly:              a.StreamOnly,
 		ID:                      a.ID,
 		Name:                    a.Name,
 		Notes:                   a.Notes,
@@ -512,6 +513,7 @@ func AccountListItemFromAccount(a *Account) *AccountListItem {
 		return nil
 	}
 	return &AccountListItem{
+		StreamOnly:             a.StreamOnly,
 		UpstreamChannelBinding: a.UpstreamChannelBinding,
 		ID:                     a.ID, Name: a.Name, Notes: a.Notes, Platform: a.Platform, Type: a.Type,
 		Credentials: a.Credentials, CredentialsStatus: a.CredentialsStatus, Extra: a.Extra,

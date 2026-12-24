@@ -91,14 +91,8 @@ func NewPelicanShowcaseService(repo PelicanShowcaseRepository, settingService *S
 	return &PelicanShowcaseService{repo: repo, settings: settingService}
 }
 
-func ProvidePelicanShowcaseService(repo PelicanShowcaseRepository, settingService *SettingService, samples PelicanSelfTestRepository, bank *AccountTestService, keys *APIKeyService, gateway *GatewayService, billing *BillingService) *PelicanShowcaseService {
-	s := NewPelicanShowcaseService(repo, settingService)
-	s.SelfTests = &PelicanSelfTestService{samples, settingService, s, bank, keys, gateway, billing}
-	return s
-}
-
-func ProvidePelicanShowcaseServiceWithExternal(repo PelicanShowcaseRepository, externalCache PelicanExternalShowcaseRepository, settingService *SettingService, groups GroupRepository, cipher SecretEncryptor, cfg *config.Config, samples PelicanSelfTestRepository, bank *AccountTestService, keys *APIKeyService, gateway *GatewayService, billing *BillingService) *PelicanShowcaseService {
-	s := ProvidePelicanShowcaseService(repo, settingService, samples, bank, keys, gateway, billing)
+func ProvidePelicanShowcaseServiceWithExternal(repo PelicanShowcaseRepository, externalCache PelicanExternalShowcaseRepository, settingService *SettingService, groups GroupRepository, cipher SecretEncryptor, cfg *config.Config, samples PelicanSelfTestRepository, keys *APIKeyService, gateway *GatewayService, billing *BillingService) *PelicanShowcaseService {
+	s := ProvidePelicanShowcaseService(repo, settingService, samples, keys, gateway, billing)
 	s.external = newPelicanExternalSource(settingService.settingRepo, groups, externalCache, cipher, cfg.Totp.EncryptionKeyConfigured)
 	return s
 }

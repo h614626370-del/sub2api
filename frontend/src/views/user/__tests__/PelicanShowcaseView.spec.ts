@@ -120,6 +120,26 @@ describe('PelicanShowcaseView', () => {
     expect(wrapper.find('[data-testid="showcase-remove"]').exists()).toBe(false)
   })
 
+  it('offers station retests only for local works when self tests are enabled', async () => {
+    getShowcase.mockResolvedValue(showcase({
+      self_test_enabled: true,
+      snapshot_revision: 'snapshot-v1',
+      groups: [{ id: 7, name: 'Mixed group', platform: 'openai', items: [item(-1, 7), item(100, 7)] }],
+    }))
+    wrapper = mountView()
+    await settle()
+
+    const [external, local] = wrapper.findAll('[data-testid="pelican-showcase-card"]')
+    expect(external.text()).not.toContain('pelicanTests.self.repeat')
+    expect(local.text()).toContain('pelicanTests.self.repeat')
+
+    await external.get('button').trigger('click')
+    expect(wrapper.get('.dialog').text()).not.toContain('pelicanTests.self.repeat')
+    await wrapper.get('.dialog button:last-child').trigger('click')
+    await local.get('button').trigger('click')
+    expect(wrapper.get('.dialog').text()).toContain('pelicanTests.self.repeat')
+  })
+
   it('explains that the gallery is closed without asking for items', async () => {
     getShowcase.mockResolvedValue(showcase({ enabled: false, groups: [] }))
     wrapper = mountView()
